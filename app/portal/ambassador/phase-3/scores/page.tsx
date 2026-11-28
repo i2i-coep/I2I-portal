@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getAmbassadorTeams } from "@/lib/ambassador/teams";
-import { AMBASSADOR_SCORE_CRITERIA } from "@/components/mentorship/ambassador-score-modal";
+import { AMBASSADOR_SCORE_CRITERIA } from "@/lib/mentorship/ambassador-criteria";
 import { MEETING_TYPES } from "@/lib/mentorship/meeting-criteria";
 
 type MeetingRow = {
