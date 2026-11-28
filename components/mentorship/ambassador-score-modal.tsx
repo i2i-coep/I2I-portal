@@ -3,17 +3,9 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
+import { AMBASSADOR_SCORE_CRITERIA } from "@/lib/mentorship/ambassador-criteria";
 
-// Real 5 Ambassador criteria, fixed every meet — from last year's reference
-// sheet (INN202507.xlsx, "Grading parameters" tab, "Grading Sheet for
-// Ambassador" block), unlike the mentor's, which change per meet.
-export const AMBASSADOR_SCORE_CRITERIA = [
-  { key: "ambassador_score_criterion_1", label: "Punctuality in Joining Meetings" },
-  { key: "ambassador_score_criterion_2", label: "Active Participation in Meetings" },
-  { key: "ambassador_score_criterion_3", label: "Equal Contribution During Discussions" },
-  { key: "ambassador_score_criterion_4", label: "Adherence to Mentor Instructions & Inputs" },
-  { key: "ambassador_score_criterion_5", label: "Meeting Discipline & Professional Conduct" },
-] as const;
+export { AMBASSADOR_SCORE_CRITERIA };
 
 type CriterionKey = (typeof AMBASSADOR_SCORE_CRITERIA)[number]["key"];
 type Scores = Record<CriterionKey, number | null>;

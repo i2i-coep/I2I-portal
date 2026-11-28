@@ -3,7 +3,7 @@ import { AssignmentPanel } from "@/components/secretary/assignment-panel";
 import { ReassignmentPanel } from "@/components/secretary/reassignment-panel";
 import { MentorAutoMatchPanel } from "@/components/secretary/mentor-auto-match-panel";
 import { TimelineLockPanel } from "@/components/secretary/timeline-lock-panel";
-import { AMBASSADOR_SCORE_CRITERIA } from "@/components/mentorship/ambassador-score-modal";
+import { AMBASSADOR_SCORE_CRITERIA } from "@/lib/mentorship/ambassador-criteria";
 import { MEETING_TYPES, getCriteriaForMeetingType } from "@/lib/mentorship/meeting-criteria";
 
 function formatDate(date: string) {
