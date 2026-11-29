@@ -291,7 +291,7 @@ function StoragePdfLink({ bucket, path }: { bucket: string; path: string }) {
     setError(false);
     try {
       const supabase = createClient();
-      const { data, error: signErr } = await supabase.storage.from(bucket).createSignedUrl(path, 300);
+      const { data, error: signErr } = await supabase.storage.from(bucket).createSignedUrl(path, 7200); // 2 hours
       if (signErr || !data?.signedUrl) throw signErr ?? new Error("No signed URL");
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {

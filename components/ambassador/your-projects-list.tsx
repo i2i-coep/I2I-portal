@@ -30,7 +30,7 @@ function PitchDeckLink({ path }: { path: string }) {
     setOpening(true);
     try {
       const supabase = createClient();
-      const { data, error } = await supabase.storage.from("phase1-uploads").createSignedUrl(path, 300);
+      const { data, error } = await supabase.storage.from("phase1-uploads").createSignedUrl(path, 7200); // 2 hours
       if (error || !data?.signedUrl) throw error ?? new Error("No URL");
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {

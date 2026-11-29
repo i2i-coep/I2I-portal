@@ -151,7 +151,7 @@ export function FileUploadField({
       const supabase = createClient();
       const { data, error: signErr } = await supabase.storage
         .from(bucket)
-        .createSignedUrl(path, 300); // 5 minutes
+        .createSignedUrl(path, 7200); // 2 hours
       if (signErr || !data?.signedUrl) throw signErr ?? new Error("No signed URL returned");
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
