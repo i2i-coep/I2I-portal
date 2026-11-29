@@ -92,7 +92,7 @@ export function OtherDocumentsField({
       const supabase = createClient();
       const { data, error: signErr } = await supabase.storage
         .from(BUCKET)
-        .createSignedUrl(doc.path, 300);
+        .createSignedUrl(doc.path, 7200); // 2 hours
       if (signErr || !data?.signedUrl) throw signErr ?? new Error("No URL");
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {

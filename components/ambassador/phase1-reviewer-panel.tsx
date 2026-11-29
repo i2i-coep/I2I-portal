@@ -31,7 +31,7 @@ function StorageLink({ path }: { path: string }) {
       const supabase = createClient();
       const { data, error: signErr } = await supabase.storage
         .from("phase1-uploads")
-        .createSignedUrl(path, 300);
+        .createSignedUrl(path, 7200); // 2 hours — long enough for an extended review session across many tabs
       if (signErr || !data?.signedUrl) throw signErr ?? new Error("No URL");
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {

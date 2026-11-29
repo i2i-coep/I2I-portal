@@ -13,7 +13,7 @@ function useSignedLink() {
     setOpening(path);
     try {
       const supabase = createClient();
-      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 300);
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 7200); // 2 hours
       if (error || !data?.signedUrl) throw error ?? new Error("No URL");
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
