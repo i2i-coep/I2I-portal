@@ -172,7 +172,10 @@ export function TeamDetailPanel({
                           : "Uploaded, not yet marked submitted"}
                       </p>
                     </div>
-                    <StoragePdfLink bucket="phase1-uploads" path={phase1.pitch_deck_url} />
+                    <div className="flex shrink-0 items-center gap-2">
+                      <StoragePdfLink bucket="phase1-uploads" path={phase1.pitch_deck_url} />
+                      <ReplacePdfButton bucket="phase1-uploads" path={phase1.pitch_deck_url} />
+                    </div>
                   </div>
                 ) : (
                   <p className="col-span-2 text-sm text-muted">Not submitted yet.</p>
@@ -310,6 +313,68 @@ function StoragePdfLink({ bucket, path }: { bucket: string; path: string }) {
     >
       {opening ? "Opening..." : error ? "Retry" : "View PDF"}
     </button>
+  );
+}
+
+// Secretary already has full read/write storage access to phase1-uploads
+// (phase1_uploads_secretary_all, database/26_phase1_pitch_deck_upload.sql),
+// so uploading to the team's existing object path overwrites it in place —
+// no pitch_deck_url change needed, letting the Secretary swap in a
+// corrected or logo-stamped PDF without the team having to re-upload it
+// themselves.
+function ReplacePdfButton({ bucket, path }: { bucket: string; path: string }) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  async function handleFile(file: File) {
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Only PDF files are accepted.");
+      return;
+    }
+    setUploading(true);
+    setError(null);
+    setDone(false);
+    try {
+      const supabase = createClient();
+      const { error: uploadErr } = await supabase.storage
+        .from(bucket)
+        .upload(path, file, { upsert: true, contentType: file.type || "application/pdf" });
+      if (uploadErr) throw uploadErr;
+      setDone(true);
+    } catch (err) {
+      console.error("Could not replace file:", err);
+      setError("Upload failed. Try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <label
+        className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+          uploading
+            ? "cursor-not-allowed border-line text-muted"
+            : "border-line text-ink-light hover:border-marigold hover:text-marigold"
+        }`}
+      >
+        <input
+          type="file"
+          accept=".pdf"
+          className="hidden"
+          disabled={uploading}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) handleFile(file);
+            e.target.value = "";
+          }}
+        />
+        {uploading ? "Uploading..." : "Replace PDF"}
+      </label>
+      {error && <p className="text-[10px] text-red-400">{error}</p>}
+      {done && !error && <p className="text-[10px] text-marigold">Replaced ✓</p>}
+    </div>
   );
 }
 
