@@ -178,7 +178,15 @@ export function TeamDetailPanel({
                     </div>
                   </div>
                 ) : (
-                  <p className="col-span-2 text-sm text-muted">Not submitted yet.</p>
+                  <div className="col-span-2 flex items-center justify-between rounded-lg border border-dashed border-line px-4 py-3">
+                    <p className="text-sm text-muted">Not submitted yet.</p>
+                    <UploadPdfOnBehalfButton
+                      teamId={teamId}
+                      onUploaded={(path) =>
+                        setPhase1({ pitch_deck_url: path, submitted_at: new Date().toISOString() })
+                      }
+                    />
+                  </div>
                 )}
               </DetailSection>
 
@@ -374,6 +382,81 @@ function ReplacePdfButton({ bucket, path }: { bucket: string; path: string }) {
       </label>
       {error && <p className="text-[10px] text-red-400">{error}</p>}
       {done && !error && <p className="text-[10px] text-marigold">Replaced ✓</p>}
+    </div>
+  );
+}
+
+// Same secretary storage access as ReplacePdfButton, but for a team that
+// never submitted at all — no existing object path to overwrite, so this
+// picks one (same {teamId}/phase1-ppt-{filename} convention the
+// participant's own upload uses) and upserts the phase1_submissions row
+// too, since none exists yet for this team (phase1_submissions_secretary_all
+// already grants full insert/update access, and the column-guard trigger
+// exempts is_secretary() entirely).
+function UploadPdfOnBehalfButton({
+  teamId,
+  onUploaded,
+}: {
+  teamId: string;
+  onUploaded: (path: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleFile(file: File) {
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Only PDF files are accepted.");
+      return;
+    }
+    setUploading(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${teamId}/phase1-ppt-${safeName}`;
+      const { error: uploadErr } = await supabase.storage
+        .from("phase1-uploads")
+        .upload(path, file, { upsert: true, contentType: file.type || "application/pdf" });
+      if (uploadErr) throw uploadErr;
+
+      const { error: dbErr } = await supabase
+        .from("phase1_submissions")
+        .upsert(
+          { team_id: teamId, pitch_deck_url: path, submitted_at: new Date().toISOString() },
+          { onConflict: "team_id" }
+        );
+      if (dbErr) throw dbErr;
+
+      onUploaded(path);
+    } catch (err) {
+      console.error("Could not upload file:", err);
+      setError("Upload failed. Try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <label
+        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+          uploading ? "cursor-not-allowed bg-line text-muted" : "bg-marigold text-ink hover:opacity-90"
+        }`}
+      >
+        <input
+          type="file"
+          accept=".pdf"
+          className="hidden"
+          disabled={uploading}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) handleFile(file);
+            e.target.value = "";
+          }}
+        />
+        {uploading ? "Uploading..." : "Upload PDF"}
+      </label>
+      {error && <p className="text-[10px] text-red-400">{error}</p>}
     </div>
   );
 }
