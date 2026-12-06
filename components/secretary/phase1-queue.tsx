@@ -40,6 +40,7 @@ export function Phase1Queue({ initialTeams }: { initialTeams: Team[] }) {
     alreadyDecided: number;
     notFound: string[];
     unrecognizedDecisions: number;
+    mentorSet: number;
     message: string;
   } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -176,6 +177,9 @@ export function Phase1Queue({ initialTeams }: { initialTeams: Team[] }) {
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-light">
             <span>✓ Accepted → Phase 3: <strong>{importResult.accepted}</strong></span>
             <span>✕ Rejected: <strong>{importResult.rejected}</strong></span>
+            {importResult.mentorSet > 0 && (
+              <span>🧭 Mentorship requirement set: <strong>{importResult.mentorSet}</strong></span>
+            )}
             {importResult.alreadyDecided > 0 && (
               <span>⏭ Skipped (already decided previously): <strong>{importResult.alreadyDecided}</strong></span>
             )}

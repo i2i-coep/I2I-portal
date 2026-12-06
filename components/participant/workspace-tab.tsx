@@ -64,7 +64,7 @@ const EMPTY_PHASE2: Phase2Data = {
 
 export function Phase2Panel({ teamId }: { teamId: string }) {
   const [data, setData] = useState<Phase2Data | null>(null);
-  const [subTab, setSubTab] = useState<"pitch" | "bills" | "passbook" | "mentor" | "review">("pitch");
+  const [subTab, setSubTab] = useState<"pitch" | "bills" | "passbook" | "review">("pitch");
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -191,8 +191,7 @@ export function Phase2Panel({ teamId }: { teamId: string }) {
             { key: "pitch", label: "1. Pitch Deck" },
             { key: "bills", label: "2. Bills" },
             { key: "passbook", label: "3. Passbook & PAN" },
-            { key: "mentor", label: "4. Mentor Request" },
-            { key: "review", label: "5. Review & Submit" },
+            { key: "review", label: "4. Review & Submit" },
           ].map((t) => (
             <button
               key={t.key}
@@ -209,7 +208,6 @@ export function Phase2Panel({ teamId }: { teamId: string }) {
         {subTab === "pitch" && <PitchPanel teamId={teamId} data={data} onSaved={load} />}
         {subTab === "bills" && <BillsPanel teamId={teamId} data={data} onSaved={load} />}
         {subTab === "passbook" && <PassbookPanel teamId={teamId} initial={data} onSaved={load} />}
-        {subTab === "mentor" && <MentorPanel teamId={teamId} initial={data} onSaved={load} />}
         {subTab === "review" && (
           <ReviewPanel teamId={teamId} data={data} onSaved={load} goTo={setSubTab} />
         )}
@@ -461,67 +459,6 @@ function PassbookPanel({
   );
 }
 
-function MentorPanel({
-  teamId,
-  initial,
-  onSaved,
-}: {
-  teamId: string;
-  initial: Phase2Data;
-  onSaved: () => void;
-}) {
-  const [choice, setChoice] = useState<string>(
-    initial.mentor_requested === true ? "yes" : initial.mentor_requested === false ? "no" : ""
-  );
-  const [saving, setSaving] = useState(false);
-  const [savedFlash, setSavedFlash] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(value: string) {
-    setChoice(value);
-    setSaving(true);
-    setError(null);
-    try {
-      const supabase = createClient();
-      const { error: saveErr } = await supabase.from("phase2_applications").upsert(
-        { team_id: teamId, mentor_requested: value === "yes" ? true : value === "no" ? false : null },
-        { onConflict: "team_id" }
-      );
-      if (saveErr) throw saveErr;
-      setSavedFlash(true);
-      setTimeout(() => setSavedFlash(false), 2000);
-      onSaved();
-    } catch (err) {
-      console.error("Failed to save mentor request:", err);
-      setError("Couldn't save your answer. Check your connection and try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="mt-4 space-y-3">
-      <label className="text-xs font-semibold text-muted">
-        Would your team like a mentor assigned to this project?
-      </label>
-      <select
-        value={choice}
-        onChange={(e) => save(e.target.value)}
-        disabled={saving}
-        className="block w-full max-w-xs rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-marigold"
-      >
-        <option value="" disabled>
-          Select an option
-        </option>
-        <option value="yes">Yes</option>
-        <option value="no">No</option>
-      </select>
-      {savedFlash && <span className="text-xs font-medium text-marigold">Saved ✓</span>}
-      {error && <p className="text-xs font-medium text-red-500">{error}</p>}
-    </div>
-  );
-}
-
 function ReviewRow({ label, filled, detail }: { label: string; filled: boolean; detail?: string }) {
   return (
     <div className="flex items-center justify-between rounded-lg border border-line bg-paper px-3 py-2.5">
@@ -542,7 +479,7 @@ function ReviewPanel({
   teamId: string;
   data: Phase2Data;
   onSaved: () => void;
-  goTo: (tab: "pitch" | "bills" | "passbook" | "mentor" | "review") => void;
+  goTo: (tab: "pitch" | "bills" | "passbook" | "review") => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -608,13 +545,6 @@ function ReviewPanel({
             label="3. Bank Details, Passbook & PAN"
             filled={bankComplete}
             detail={bankComplete ? `${data.bank_name} · ${data.pan_number}` : undefined}
-          />
-        </button>
-        <button onClick={() => goTo("mentor")} className="w-full text-left">
-          <ReviewRow
-            label="4. Mentor Request"
-            filled={data.mentor_requested !== null}
-            detail={data.mentor_requested === true ? "Yes" : data.mentor_requested === false ? "No" : undefined}
           />
         </button>
       </div>

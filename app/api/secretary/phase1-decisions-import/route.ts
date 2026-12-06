@@ -14,6 +14,17 @@ function normalizeDecision(raw: unknown): "accept" | "reject" | null {
   return null;
 }
 
+// Same yes/no vocabulary as normalizeDecision, for the optional mentoring
+// column — kept separate since a sheet's mentoring word choice shouldn't
+// need to match its decision word choice.
+function normalizeYesNo(raw: unknown): boolean | null {
+  if (raw == null) return null;
+  const v = String(raw).trim().toLowerCase();
+  if (["yes", "y", "true", "1", "accept", "accepted"].includes(v)) return true;
+  if (["no", "n", "false", "0", "reject", "rejected"].includes(v)) return false;
+  return null;
+}
+
 function findColumn(headerRow: ExcelJS.Row, ...names: string[]): number | null {
   let found: number | null = null;
   headerRow.eachCell((cell, colNumber) => {
@@ -75,8 +86,14 @@ export async function POST(request: Request) {
     const headerRow = sheet.getRow(1);
     const codeCol = findColumn(headerRow, "Project Code")!;
     const decisionCol = findColumn(headerRow, "Decision")!;
+    // Optional: a sheet that already tracks per-team mentorship need (the
+    // Secretary's own data, collected independently of what a team later
+    // answers in their own Phase 3.0 form) can set mentor_requested in the
+    // same upload as the accept/reject decision — no separate step needed.
+    const mentoringCol = findColumn(headerRow, "Mentoring", "Mentor Requested", "Needs Mentor", "Mentor");
 
     const decisionByCode = new Map<string, "accept" | "reject">();
+    const mentoringByCode = new Map<string, boolean>();
     let unrecognizedCount = 0;
 
     sheet.eachRow((row, rowNumber) => {
@@ -93,6 +110,11 @@ export async function POST(request: Request) {
         return;
       }
       decisionByCode.set(code, decision);
+
+      if (mentoringCol) {
+        const mentoring = normalizeYesNo(row.getCell(mentoringCol).value);
+        if (mentoring != null) mentoringByCode.set(code, mentoring);
+      }
     });
 
     if (decisionByCode.size === 0) {
@@ -138,6 +160,30 @@ export async function POST(request: Request) {
       if (error) throw error;
     }
 
+    // Only meaningful for teams that have (or already had, from an earlier
+    // decisions upload) moved on to Phase 3 — a mentoring value for a
+    // rejected team has nowhere to apply. Deliberately NOT limited to
+    // acceptIds (teams accepted in *this* run only): a Secretary who already
+    // uploaded the accept/reject decisions separately, before this column
+    // existed or in a sheet that didn't carry it, can re-upload just the
+    // mentoring data afterwards and have it still apply to those
+    // already-shortlisted teams.
+    const PHASE3_PLUS_STATUSES = ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"];
+    let mentorSet = 0;
+    if (mentoringByCode.size > 0) {
+      const onPhase3Track = (matchedTeams ?? []).filter(
+        (t) => acceptIds.includes(t.id) || PHASE3_PLUS_STATUSES.includes(t.status)
+      );
+      const rows = onPhase3Track
+        .filter((t) => mentoringByCode.has(t.project_code!))
+        .map((t) => ({ team_id: t.id, mentor_requested: mentoringByCode.get(t.project_code!)! }));
+      if (rows.length > 0) {
+        const { error } = await admin.from("phase2_applications").upsert(rows, { onConflict: "team_id" });
+        if (error) throw error;
+        mentorSet = rows.length;
+      }
+    }
+
     await admin.from("audit_logs").insert({
       actor_id: user.id,
       actor_name: "Secretary",
@@ -149,6 +195,7 @@ export async function POST(request: Request) {
         already_decided_skipped: alreadyDecided,
         not_found: notFound,
         unrecognized_decisions: unrecognizedCount,
+        mentor_requested_set: mentorSet,
       },
     });
 
@@ -158,7 +205,8 @@ export async function POST(request: Request) {
       alreadyDecided,
       notFound,
       unrecognizedDecisions: unrecognizedCount,
-      message: `Applied ${acceptIds.length + rejectIds.length} decisions. Shortlisted teams see their Phase 3 form unlock immediately; not-selected teams can download their certificate right away.`,
+      mentorSet,
+      message: `Applied ${acceptIds.length + rejectIds.length} decisions${mentorSet > 0 ? `, set mentorship requirement for ${mentorSet} team${mentorSet === 1 ? "" : "s"}` : ""}. Shortlisted teams see their Phase 3 form unlock immediately; not-selected teams can download their certificate right away.`,
     });
   } catch (err) {
     console.error("Phase 1 decisions import failed:", err);
