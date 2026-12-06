@@ -19,21 +19,29 @@ const PHASE3_SUBNAV = [
   { href: "/portal/ambassador/phase-3/chat", label: "Chat" },
 ];
 
+type ChiefAmbassadorTeam = { id: string; project_code: string | null; team_name: string };
+
 function NavLinks({
   pathname,
   name,
   roleLabel,
+  role,
   phase3Open,
+  chiefAmbassadorTeams,
   onLogout,
   onNavigate,
 }: {
   pathname: string;
   name: string;
   roleLabel: string;
+  role: string;
   phase3Open: boolean;
+  chiefAmbassadorTeams: ChiefAmbassadorTeam[];
   onLogout: () => void;
   onNavigate?: () => void;
 }) {
+  const isChiefAmbassador = role === "chief_ambassador";
+
   return (
     <>
       <div className="mb-6 flex items-center justify-between gap-2 px-2">
@@ -64,10 +72,50 @@ function NavLinks({
           <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-current px-1 text-[10px]">
             3
           </span>
-          Phase 3 – Mentorship
-          {!phase3Open && <span className="text-[10px] font-normal normal-case text-muted">(opens soon)</span>}
+          {isChiefAmbassador ? "Phase 3 – Oversight" : "Phase 3 – Mentorship"}
+          {!isChiefAmbassador && !phase3Open && (
+            <span className="text-[10px] font-normal normal-case text-muted">(opens soon)</span>
+          )}
         </p>
-        {phase3Open ? (
+        {isChiefAmbassador ? (
+          <>
+            <Link
+              href="/portal/ambassador/oversight"
+              onClick={onNavigate}
+              className={`ml-4 block rounded-lg border-l border-line py-1.5 pl-3 text-xs font-medium transition ${
+                pathname === "/portal/ambassador/oversight" ? "border-marigold text-marigold" : "text-ink-light hover:text-ink"
+              }`}
+            >
+              Dashboard
+            </Link>
+            <p className="ml-4 mt-1.5 border-l border-line pl-3 text-[10px] font-semibold uppercase tracking-wide text-muted">
+              Your Teams ({chiefAmbassadorTeams.length})
+            </p>
+            <div className="ml-4 max-h-56 space-y-0.5 overflow-y-auto border-l border-line pl-3">
+              {chiefAmbassadorTeams.length === 0 ? (
+                <p className="py-1.5 text-xs text-muted">No teams assigned to you yet.</p>
+              ) : (
+                chiefAmbassadorTeams.map((t) => {
+                  const href = `/portal/ambassador/oversight/teams/${t.id}`;
+                  const active = pathname.startsWith(href);
+                  return (
+                    <Link
+                      key={t.id}
+                      href={href}
+                      onClick={onNavigate}
+                      className={`block rounded-lg py-1.5 text-xs font-medium transition ${
+                        active ? "text-marigold" : "text-ink-light hover:text-ink"
+                      }`}
+                    >
+                      <span className="block truncate">{t.team_name}</span>
+                      <span className="block text-[10px] text-muted">{t.project_code ?? "Pending"}</span>
+                    </Link>
+                  );
+                })
+              )}
+            </div>
+          </>
+        ) : phase3Open ? (
           PHASE3_SUBNAV.map((item) => (
             <Link
               key={item.href}
@@ -116,11 +164,15 @@ function NavLinks({
 export function AmbassadorSidebar({
   name,
   roleLabel,
+  role,
   phase3Open,
+  chiefAmbassadorTeams,
 }: {
   name: string;
   roleLabel: string;
+  role: string;
   phase3Open: boolean;
+  chiefAmbassadorTeams: ChiefAmbassadorTeam[];
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -136,7 +188,15 @@ export function AmbassadorSidebar({
     <>
       {/* Desktop sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 sm:flex">
-        <NavLinks pathname={pathname} name={name} roleLabel={roleLabel} phase3Open={phase3Open} onLogout={logout} />
+        <NavLinks
+          pathname={pathname}
+          name={name}
+          roleLabel={roleLabel}
+          role={role}
+          phase3Open={phase3Open}
+          chiefAmbassadorTeams={chiefAmbassadorTeams}
+          onLogout={logout}
+        />
       </aside>
 
       {/* Mobile top bar */}
@@ -186,7 +246,9 @@ export function AmbassadorSidebar({
                 pathname={pathname}
                 name={name}
                 roleLabel={roleLabel}
+                role={role}
                 phase3Open={phase3Open}
+                chiefAmbassadorTeams={chiefAmbassadorTeams}
                 onLogout={logout}
                 onNavigate={() => setOpen(false)}
               />

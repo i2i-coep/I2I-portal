@@ -18,9 +18,9 @@ export default async function ChiefAmbassadorTeamLayout({
   // Not one of this Chief Ambassador's own assigned teams — never render
   // anything about it, not even a "not found" that would confirm the id
   // exists.
-  if (!team) redirect("/portal/chief-ambassador");
+  if (!team) redirect("/portal/ambassador/oversight");
 
-  const base = `/portal/chief-ambassador/teams/${teamId}`;
+  const base = `/portal/ambassador/oversight/teams/${teamId}`;
 
   return (
     <div className="mx-auto max-w-5xl">

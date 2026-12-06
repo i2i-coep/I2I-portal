@@ -2,7 +2,6 @@ import { createClient } from "@/lib/supabase/server";
 
 export type PortalDestination =
   | "/portal/secretary"
-  | "/portal/chief-ambassador"
   | "/portal/ambassador"
   | "/portal/mentor"
   | "/portal/participant"
@@ -29,11 +28,9 @@ export async function resolvePortalForCurrentUser(): Promise<PortalDestination> 
   if (staff) {
     if (staff.role === "secretary") return "/portal/secretary";
     if (staff.role === "mentor") return "/portal/mentor";
-    // Chief Ambassador now has its own dedicated Phase 3 portal — a real
-    // loop role (mentor/ambassador/chief ambassador per team), not folded
-    // into the Ambassador portal's broader Phase 2 delegation visibility.
-    if (staff.role === "chief_ambassador") return "/portal/chief-ambassador";
-    // Ambassadors and heads land in the ambassador portal.
+    // Chief ambassadors, ambassadors, and heads all share the ambassador
+    // portal's login/URL — the Phase 3 loop content a Chief Ambassador sees
+    // once inside is role-gated within that same portal, not a separate one.
     return "/portal/ambassador";
   }
 

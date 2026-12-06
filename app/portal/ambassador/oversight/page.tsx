@@ -61,14 +61,14 @@ export default async function ChiefAmbassadorDashboard() {
           <ul className="mt-3 space-y-1.5 text-sm">
             {missingMentor.map((t) => (
               <li key={`m-${t.id}`}>
-                <Link href={`/portal/chief-ambassador/teams/${t.id}`} className="text-ink hover:text-marigold">
+                <Link href={`/portal/ambassador/oversight/teams/${t.id}`} className="text-ink hover:text-marigold">
                   {t.project_code ?? "Pending"} — {t.team_name} has no mentor yet
                 </Link>
               </li>
             ))}
             {missingAmbassador.map((t) => (
               <li key={`a-${t.id}`}>
-                <Link href={`/portal/chief-ambassador/teams/${t.id}`} className="text-ink hover:text-marigold">
+                <Link href={`/portal/ambassador/oversight/teams/${t.id}`} className="text-ink hover:text-marigold">
                   {t.project_code ?? "Pending"} — {t.team_name} has no ambassador yet
                 </Link>
               </li>
@@ -86,7 +86,7 @@ export default async function ChiefAmbassadorDashboard() {
             {teams.map((t) => (
               <Link
                 key={t.id}
-                href={`/portal/chief-ambassador/teams/${t.id}`}
+                href={`/portal/ambassador/oversight/teams/${t.id}`}
                 className="rounded-xl border border-line bg-paper p-3 transition hover:border-marigold/40"
               >
                 <p className="text-xs font-medium text-muted">{t.project_code ?? "PENDING"}</p>
