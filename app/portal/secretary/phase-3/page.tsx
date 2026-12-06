@@ -1,14 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { AssignmentPanel } from "@/components/secretary/assignment-panel";
 import { ReassignmentPanel } from "@/components/secretary/reassignment-panel";
-import { MentorAutoMatchPanel } from "@/components/secretary/mentor-auto-match-panel";
+import { MentorMappingImportPanel } from "@/components/secretary/mentor-mapping-import-panel";
+import { AutoMatchPanel } from "@/components/secretary/auto-match-panel";
 import { TimelineLockPanel } from "@/components/secretary/timeline-lock-panel";
-import { AMBASSADOR_SCORE_CRITERIA } from "@/lib/mentorship/ambassador-criteria";
-import { MEETING_TYPES, getCriteriaForMeetingType } from "@/lib/mentorship/meeting-criteria";
-
-function formatDate(date: string) {
-  return new Date(date).toLocaleDateString(undefined, { dateStyle: "medium" });
-}
+import { TeamScoringRecords } from "@/components/mentorship/team-scoring-records";
 
 export default async function Phase3Page() {
   const supabase = await createClient();
@@ -24,29 +20,25 @@ export default async function Phase3Page() {
     .from("project_assignments")
     .select("team_id, assignment_role, staff_id, staff_profiles(full_name)");
 
-  const fullyAssigned = new Set(
-    Object.entries(
-      (assignments ?? []).reduce((acc: Record<string, Set<string>>, a) => {
-        acc[a.team_id] = acc[a.team_id] ?? new Set();
-        acc[a.team_id].add(a.assignment_role);
-        return acc;
-      }, {})
-    )
-      .filter(([, roles]) => roles.has("mentor") && roles.has("ambassador"))
-      .map(([teamId]) => teamId)
-  );
+  // AssignmentPanel only ever shows teams with ZERO assignments of any
+  // kind — the moment a team has even one role filled in, it moves to
+  // ReassignmentPanel below, which can also fill in a still-missing role
+  // (not just reassign/remove an existing one), so there's no gap between
+  // the two panels.
+  const assignedTeamIds = new Set((assignments ?? []).map((a) => a.team_id));
 
   const unassignedTeams = (fundedTeams ?? [])
     .map((f) => f.teams as unknown as { id: string; project_code: string | null; team_name: string } | null)
     .filter((t): t is { id: string; project_code: string | null; team_name: string } => !!t)
-    .filter((t) => !fullyAssigned.has(t.id));
+    .filter((t) => !assignedTeamIds.has(t.id));
 
-  // Every team that has at least one role (mentor and/or ambassador)
-  // already assigned, so the Secretary can reassign or remove it.
+  // Every team that has at least one role (mentor/ambassador/chief
+  // ambassador) already assigned, so the Secretary can fill in a gap,
+  // reassign, or remove it.
   const { data: assignedTeamRows } = await supabase
     .from("teams")
     .select("id, project_code, team_name")
-    .in("id", [...new Set((assignments ?? []).map((a) => a.team_id))]);
+    .in("id", [...assignedTeamIds]);
 
   const assignedTeamsForReassignment = (assignedTeamRows ?? []).map((t) => {
     const rowsForTeam = (assignments ?? []).filter((a) => a.team_id === t.id);
@@ -56,7 +48,12 @@ export default async function Phase3Page() {
       const staff = row.staff_profiles as unknown as { full_name: string } | null;
       return { staff_id: row.staff_id, full_name: staff?.full_name ?? "—" };
     };
-    return { ...t, mentor: toStaff("mentor"), ambassador: toStaff("ambassador") };
+    return {
+      ...t,
+      mentor: toStaff("mentor"),
+      ambassador: toStaff("ambassador"),
+      chief_ambassador: toStaff("chief_ambassador"),
+    };
   });
 
   const { data: phase3Teams } = await supabase
@@ -89,7 +86,24 @@ export default async function Phase3Page() {
       </p>
 
       <div className="mt-6">
-        <MentorAutoMatchPanel />
+        <MentorMappingImportPanel />
+      </div>
+
+      <div className="mt-6 grid gap-6 sm:grid-cols-2">
+        <AutoMatchPanel
+          endpoint="/api/secretary/ambassador-auto-match"
+          title="Ambassador Auto-Match"
+          description="Evenly spreads every funded team without an ambassador yet across active ambassadors (max 2 each). Use the manual panels below for any specific pairing instead."
+          buttonLabel="Run Ambassador Auto-Match"
+          matchedExtraLabel="ambassador_name"
+        />
+        <AutoMatchPanel
+          endpoint="/api/secretary/chief-ambassador-auto-match"
+          title="Chief Ambassador Auto-Match"
+          description="Evenly spreads every funded team without a chief ambassador yet across active chief ambassadors. Use the manual panels below for any specific pairing instead."
+          buttonLabel="Run Chief Ambassador Auto-Match"
+          matchedExtraLabel="chief_ambassador_name"
+        />
       </div>
 
       <div className="mt-6">
@@ -120,147 +134,15 @@ export default async function Phase3Page() {
             {(phase3Teams ?? []).map((team) => {
               const teamMeetings = meetings.filter((m) => m.team_id === team.id);
               const assignment = assignmentByTeam.get(team.id);
-              const mentorScored = teamMeetings.filter((m) => m.mentor_score != null);
-              const ambassadorScored = teamMeetings.filter((m) => m.ambassador_score != null);
-              const mentorAvg =
-                mentorScored.length > 0
-                  ? (mentorScored.reduce((s, m) => s + (m.mentor_score ?? 0), 0) / mentorScored.length).toFixed(2)
-                  : null;
-              const ambassadorAvg =
-                ambassadorScored.length > 0
-                  ? (
-                      ambassadorScored.reduce((s, m) => s + (m.ambassador_score ?? 0), 0) / ambassadorScored.length
-                    ).toFixed(2)
-                  : null;
-
               return (
-                <div key={team.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-paper px-5 py-3.5">
-                    <div>
-                      <p className="text-xs font-medium text-muted">{team.project_code ?? "PENDING"}</p>
-                      <h3 className="font-display text-base font-semibold text-ink">{team.team_name}</h3>
-                      <p className="mt-0.5 text-xs text-muted">
-                        Mentor: {assignment?.mentor?.full_name ?? "Not assigned"} · Ambassador:{" "}
-                        {assignment?.ambassador?.full_name ?? "Not assigned"}
-                      </p>
-                    </div>
-                    <div className="flex gap-4 text-right">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                          Mentor Avg ({mentorScored.length}/{MEETING_TYPES.length})
-                        </p>
-                        <p className="font-display text-base font-bold text-marigold">{mentorAvg ?? "—"}/10</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                          Ambassador Avg ({ambassadorScored.length}/{MEETING_TYPES.length})
-                        </p>
-                        <p className="font-display text-base font-bold text-marigold">{ambassadorAvg ?? "—"}/10</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-4">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-marigold">
-                      Mentor Scoring
-                    </p>
-                    <div className="overflow-x-auto rounded-xl border border-line">
-                      <table className="w-full min-w-[700px] text-left text-sm">
-                        <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted">
-                          <tr>
-                            <th className="px-3 py-2 font-medium">Week</th>
-                            <th className="px-3 py-2 font-medium">Date</th>
-                            <th className="px-3 py-2 font-medium">Criteria Breakdown</th>
-                            <th className="px-3 py-2 font-medium">Average</th>
-                            <th className="px-3 py-2 font-medium">Comment</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {MEETING_TYPES.map((type, i) => {
-                            const m = teamMeetings.find((x) => x.meeting_type === type);
-                            const criteria = getCriteriaForMeetingType(type);
-                            return (
-                              <tr key={type} className="border-b border-line last:border-0">
-                                <td className="px-3 py-2.5 font-medium text-ink">Week {i + 1}</td>
-                                <td className="px-3 py-2.5 text-muted">{m ? formatDate(m.meeting_date) : "—"}</td>
-                                <td className="px-3 py-2.5">
-                                  {m?.mentor_score != null ? (
-                                    <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-ink-light">
-                                      {criteria.map((c) => (
-                                        <span key={c.key}>
-                                          {c.label}: <span className="font-semibold text-ink">{m[c.key] ?? "—"}</span>
-                                        </span>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <span className="text-xs text-muted">{m ? "Not scored yet" : "Not raised yet"}</span>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2.5">
-                                  {m?.mentor_score != null ? (
-                                    <span className="font-display font-bold text-marigold">{m.mentor_score}/10</span>
-                                  ) : (
-                                    "—"
-                                  )}
-                                </td>
-                                <td className="px-3 py-2.5 text-ink-light">{m?.mentor_comment || "—"}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-widest text-sky-400">
-                      Ambassador Scoring &amp; Minutes
-                    </p>
-                    <div className="overflow-x-auto rounded-xl border border-line">
-                      <table className="w-full min-w-[920px] text-left text-sm">
-                        <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted">
-                          <tr>
-                            <th className="px-3 py-2 font-medium">Week</th>
-                            <th className="px-3 py-2 font-medium">Date</th>
-                            {AMBASSADOR_SCORE_CRITERIA.map((c) => (
-                              <th key={c.key} className="px-3 py-2 font-medium">
-                                {c.label}
-                              </th>
-                            ))}
-                            <th className="px-3 py-2 font-medium">Average</th>
-                            <th className="px-3 py-2 font-medium">Present</th>
-                            <th className="px-3 py-2 font-medium">Minutes</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {MEETING_TYPES.map((type, i) => {
-                            const m = teamMeetings.find((x) => x.meeting_type === type);
-                            return (
-                              <tr key={type} className="border-b border-line last:border-0">
-                                <td className="px-3 py-2.5 font-medium text-ink">Week {i + 1}</td>
-                                <td className="px-3 py-2.5 text-muted">{m ? formatDate(m.meeting_date) : "—"}</td>
-                                {AMBASSADOR_SCORE_CRITERIA.map((c) => (
-                                  <td key={c.key} className="px-3 py-2.5 text-ink-light">
-                                    {m?.[c.key] ?? (m ? "—" : "")}
-                                  </td>
-                                ))}
-                                <td className="px-3 py-2.5">
-                                  {m?.ambassador_score != null ? (
-                                    <span className="font-display font-bold text-marigold">
-                                      {m.ambassador_score}/10
-                                    </span>
-                                  ) : (
-                                    "—"
-                                  )}
-                                </td>
-                                <td className="px-3 py-2.5 text-ink-light">{m?.members_present ?? "—"}</td>
-                                <td className="px-3 py-2.5 max-w-xs text-ink-light">{m?.minutes_notes || "—"}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
+                <TeamScoringRecords
+                  key={team.id}
+                  team={team}
+                  teamMeetings={teamMeetings}
+                  mentorName={assignment?.mentor?.full_name ?? null}
+                  ambassadorName={assignment?.ambassador?.full_name ?? null}
+                  chiefAmbassadorName={assignment?.chief_ambassador?.full_name ?? null}
+                />
               );
             })}
           </div>

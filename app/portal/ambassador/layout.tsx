@@ -21,9 +21,15 @@ export default async function AmbassadorLayout({
     .eq("id", user.id)
     .maybeSingle();
 
-  // Guard: Chief Ambassadors, Ambassadors, and Heads belong here. Secretary
-  // has their own portal; Mentors have their own separate portal.
-  if (!staff || !["chief_ambassador", "ambassador", "head"].includes(staff.role)) {
+  // Guard: Ambassadors and Heads belong here. Secretary and Mentor have
+  // their own portals; Chief Ambassador now has its own dedicated Phase 3
+  // loop portal (see app/portal/chief-ambassador) instead of sharing this
+  // one, since it's a real per-team assignment role now, not just broader
+  // visibility bolted onto the Ambassador portal.
+  if (staff?.role === "chief_ambassador") {
+    redirect("/portal/chief-ambassador");
+  }
+  if (!staff || !["ambassador", "head"].includes(staff.role)) {
     redirect("/dashboard");
   }
 

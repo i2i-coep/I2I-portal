@@ -3,21 +3,33 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+type RoleKey = "mentor" | "ambassador" | "chief_ambassador";
+
 type AssignedTeam = {
   id: string;
   project_code: string | null;
   team_name: string;
   mentor: { staff_id: string; full_name: string } | null;
   ambassador: { staff_id: string; full_name: string } | null;
+  chief_ambassador: { staff_id: string; full_name: string } | null;
 };
 
 type StaffCapacity = { staff_id: string; full_name: string; role: string; current_projects: number; remaining_capacity: number };
 
+const ROLES: RoleKey[] = ["mentor", "ambassador", "chief_ambassador"];
+const CAP_BY_ROLE: Record<RoleKey, number> = { mentor: 2, ambassador: 2, chief_ambassador: 30 };
+const ROLE_LABEL: Record<RoleKey, string> = {
+  mentor: "Mentor",
+  ambassador: "Ambassador",
+  chief_ambassador: "Chief Ambassador",
+};
+
 export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTeam[] }) {
   const [mentors, setMentors] = useState<StaffCapacity[]>([]);
   const [ambassadors, setAmbassadors] = useState<StaffCapacity[]>([]);
+  const [chiefAmbassadors, setChiefAmbassadors] = useState<StaffCapacity[]>([]);
   const [teams, setTeams] = useState(assignedTeams);
-  const [editing, setEditing] = useState<{ teamId: string; role: "mentor" | "ambassador" } | null>(null);
+  const [editing, setEditing] = useState<{ teamId: string; role: RoleKey } | null>(null);
   const [newStaffId, setNewStaffId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,11 +41,16 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
       .select("staff_id, full_name, role, current_projects, remaining_capacity")
       .then(({ data }) => {
         setMentors((data ?? []).filter((s) => s.role === "mentor"));
-        setAmbassadors((data ?? []).filter((s) => ["ambassador", "chief_ambassador"].includes(s.role)));
+        setAmbassadors((data ?? []).filter((s) => s.role === "ambassador"));
+        setChiefAmbassadors((data ?? []).filter((s) => s.role === "chief_ambassador"));
       });
   }, []);
 
-  function startEditing(teamId: string, role: "mentor" | "ambassador") {
+  function poolFor(role: RoleKey) {
+    return role === "mentor" ? mentors : role === "ambassador" ? ambassadors : chiefAmbassadors;
+  }
+
+  function startEditing(teamId: string, role: RoleKey) {
     setEditing({ teamId, role });
     setNewStaffId("");
     setError(null);
@@ -60,7 +77,7 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
     setError(null);
     const supabase = createClient();
     const team = teams.find((t) => t.id === editing.teamId);
-    const oldStaffId = editing.role === "mentor" ? team?.mentor?.staff_id : team?.ambassador?.staff_id;
+    const oldStaffId = team?.[editing.role]?.staff_id;
 
     // The capacity-cap and role-sanity trigger on project_assignments only
     // fires on INSERT — and the (team_id, assignment_role) unique
@@ -83,13 +100,12 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
       .from("project_assignments")
       .insert({ team_id: editing.teamId, staff_id: newStaffId, assignment_role: editing.role });
     if (insertErr) {
-      setError(`Removed the previous ${editing.role}, but assigning the new one failed: ${insertErr.message}. This team currently has no ${editing.role} — try again.`);
+      setError(`Removed the previous ${ROLE_LABEL[editing.role]}, but assigning the new one failed: ${insertErr.message}. This team currently has no ${ROLE_LABEL[editing.role]} — try again.`);
       setSaving(false);
       return;
     }
 
-    const pool = editing.role === "mentor" ? mentors : ambassadors;
-    const newStaff = pool.find((s) => s.staff_id === newStaffId);
+    const newStaff = poolFor(editing.role).find((s) => s.staff_id === newStaffId);
     await logChange(`${editing.role}_reassigned`, editing.teamId, {
       from_staff_id: oldStaffId ?? null,
       to_staff_id: newStaffId,
@@ -107,12 +123,12 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
     setSaving(false);
   }
 
-  async function removeAssignment(teamId: string, role: "mentor" | "ambassador") {
+  async function removeAssignment(teamId: string, role: RoleKey) {
     setSaving(true);
     setError(null);
     const supabase = createClient();
     const team = teams.find((t) => t.id === teamId);
-    const oldStaffId = role === "mentor" ? team?.mentor?.staff_id : team?.ambassador?.staff_id;
+    const oldStaffId = team?.[role]?.staff_id;
 
     const { error: deleteErr } = await supabase
       .from("project_assignments")
@@ -133,7 +149,7 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
   if (teams.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-line bg-surface px-5 py-6 text-center text-sm text-muted">
-        No teams have a mentor/ambassador assigned yet.
+        No teams have a mentor/ambassador/chief ambassador assigned yet.
       </p>
     );
   }
@@ -142,8 +158,9 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
     <div className="rounded-2xl border border-line bg-surface p-6">
       <h3 className="font-display text-base font-semibold text-ink">Reassign or Remove</h3>
       <p className="mt-1 text-xs text-muted">
-        Move a team&apos;s mentor or ambassador to someone else, or remove the assignment entirely (it reappears
-        above, unassigned). The 1–3 project cap still applies to whoever you reassign it to.
+        Move a team&apos;s mentor, ambassador, or chief ambassador to someone else, or remove the
+        assignment entirely (it reappears above, unassigned). Each role&apos;s project cap still
+        applies to whoever you reassign it to.
       </p>
 
       {error && (
@@ -158,14 +175,14 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
             <p className="text-sm font-semibold text-ink">
               {t.project_code ?? "PENDING"} — {t.team_name}
             </p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {(["mentor", "ambassador"] as const).map((role) => {
-                const current = role === "mentor" ? t.mentor : t.ambassador;
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {ROLES.map((role) => {
+                const current = t[role];
                 const isEditingThis = editing?.teamId === t.id && editing.role === role;
-                const pool = role === "mentor" ? mentors : ambassadors;
+                const pool = poolFor(role);
                 return (
                   <div key={role} className="rounded-lg border border-line bg-surface p-2.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted capitalize">{role}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{ROLE_LABEL[role]}</p>
                     {isEditingThis ? (
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <select
@@ -173,12 +190,12 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
                           onChange={(e) => setNewStaffId(e.target.value)}
                           className="rounded-md border border-line bg-paper px-2 py-1 text-xs text-ink"
                         >
-                          <option value="">Select {role}</option>
+                          <option value="">Select {ROLE_LABEL[role]}</option>
                           {pool
                             .filter((s) => s.staff_id !== current?.staff_id)
                             .map((s) => (
                               <option key={s.staff_id} value={s.staff_id} disabled={s.remaining_capacity <= 0}>
-                                {s.full_name} ({s.current_projects}/3)
+                                {s.full_name} ({s.current_projects}/{CAP_BY_ROLE[role]})
                               </option>
                             ))}
                         </select>
@@ -196,14 +213,14 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
                     ) : (
                       <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
                         <span className="text-sm text-ink">{current?.full_name ?? "Not assigned"}</span>
-                        {current && (
-                          <div className="flex gap-1.5">
-                            <button
-                              onClick={() => startEditing(t.id, role)}
-                              className="rounded-md border border-line px-2 py-0.5 text-[11px] font-medium text-ink-light hover:border-marigold hover:text-marigold"
-                            >
-                              Reassign
-                            </button>
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={() => startEditing(t.id, role)}
+                            className="rounded-md border border-line px-2 py-0.5 text-[11px] font-medium text-ink-light hover:border-marigold hover:text-marigold"
+                          >
+                            {current ? "Reassign" : "Assign"}
+                          </button>
+                          {current && (
                             <button
                               onClick={() => removeAssignment(t.id, role)}
                               disabled={saving}
@@ -211,8 +228,8 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
                             >
                               Remove
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

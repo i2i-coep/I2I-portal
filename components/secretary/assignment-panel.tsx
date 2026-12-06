@@ -6,13 +6,17 @@ import { createClient } from "@/lib/supabase/client";
 type Team = { id: string; project_code: string | null; team_name: string };
 type StaffCapacity = { staff_id: string; full_name: string; role: string; current_projects: number; remaining_capacity: number };
 
+const CAP_BY_ROLE: Record<string, number> = { mentor: 2, ambassador: 2, chief_ambassador: 30 };
+
 export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }) {
   const [mentors, setMentors] = useState<StaffCapacity[]>([]);
   const [ambassadors, setAmbassadors] = useState<StaffCapacity[]>([]);
+  const [chiefAmbassadors, setChiefAmbassadors] = useState<StaffCapacity[]>([]);
   const [mentorTopPref, setMentorTopPref] = useState<Map<string, string>>(new Map());
   const [selectedTeam, setSelectedTeam] = useState(unassignedTeams[0]?.id ?? "");
   const [selectedMentor, setSelectedMentor] = useState("");
   const [selectedAmbassador, setSelectedAmbassador] = useState("");
+  const [selectedChiefAmbassador, setSelectedChiefAmbassador] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [teams, setTeams] = useState(unassignedTeams);
@@ -24,7 +28,8 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
       .select("staff_id, full_name, role, current_projects, remaining_capacity")
       .then(({ data }) => {
         setMentors((data ?? []).filter((s) => s.role === "mentor"));
-        setAmbassadors((data ?? []).filter((s) => ["ambassador", "chief_ambassador"].includes(s.role)));
+        setAmbassadors((data ?? []).filter((s) => s.role === "ambassador"));
+        setChiefAmbassadors((data ?? []).filter((s) => s.role === "chief_ambassador"));
       });
     supabase
       .from("mentor_sector_preferences")
@@ -41,7 +46,7 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
   }, []);
 
   async function assign() {
-    if (!selectedTeam || (!selectedMentor && !selectedAmbassador)) return;
+    if (!selectedTeam || (!selectedMentor && !selectedAmbassador && !selectedChiefAmbassador)) return;
     setError(null);
     setSaving(true);
     const supabase = createClient();
@@ -51,6 +56,8 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
       inserts.push({ team_id: selectedTeam, staff_id: selectedMentor, assignment_role: "mentor" });
     if (selectedAmbassador)
       inserts.push({ team_id: selectedTeam, staff_id: selectedAmbassador, assignment_role: "ambassador" });
+    if (selectedChiefAmbassador)
+      inserts.push({ team_id: selectedTeam, staff_id: selectedChiefAmbassador, assignment_role: "chief_ambassador" });
 
     const { error: insertErr } = await supabase.from("project_assignments").insert(inserts);
 
@@ -67,12 +74,13 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
         action: "assignment_created",
         target_type: "team",
         target_id: selectedTeam,
-        details: { mentor: selectedMentor, ambassador: selectedAmbassador },
+        details: { mentor: selectedMentor, ambassador: selectedAmbassador, chief_ambassador: selectedChiefAmbassador },
       });
       setTeams((prev) => prev.filter((t) => t.id !== selectedTeam));
       setSelectedTeam("");
       setSelectedMentor("");
       setSelectedAmbassador("");
+      setSelectedChiefAmbassador("");
     }
     setSaving(false);
   }
@@ -80,7 +88,7 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
   if (teams.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-line bg-surface px-5 py-6 text-center text-sm text-muted">
-        Every eligible team already has a mentor and ambassador assigned.
+        Every eligible team already has a mentor, ambassador, and chief ambassador assigned.
       </p>
     );
   }
@@ -88,14 +96,14 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
   return (
     <div className="rounded-2xl border border-line bg-surface p-6">
       <h3 className="font-display text-base font-semibold text-ink">
-        Assign Mentor &amp; Ambassador
+        Assign Mentor, Ambassador &amp; Chief Ambassador
       </h3>
       <p className="mt-1 text-xs text-muted">
-        Pick the project, then choose who mentors/ambassadors it. The 1–3 project cap is enforced
-        automatically — an over-capacity assignment will be rejected.
+        Pick the project, then choose who covers it. Leave any of the three blank to fill in later —
+        each has its own project cap, enforced automatically.
       </p>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-4">
         <select
           value={selectedTeam}
           onChange={(e) => setSelectedTeam(e.target.value)}
@@ -116,7 +124,7 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
           <option value="">Select mentor</option>
           {mentors.map((m) => (
             <option key={m.staff_id} value={m.staff_id} disabled={m.remaining_capacity <= 0}>
-              {m.full_name} ({m.current_projects}/3){mentorTopPref.has(m.staff_id) ? ` — 1st pref: ${mentorTopPref.get(m.staff_id)}` : ""}
+              {m.full_name} ({m.current_projects}/{CAP_BY_ROLE.mentor}){mentorTopPref.has(m.staff_id) ? ` — 1st pref: ${mentorTopPref.get(m.staff_id)}` : ""}
             </option>
           ))}
         </select>
@@ -129,7 +137,20 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
           <option value="">Select ambassador</option>
           {ambassadors.map((a) => (
             <option key={a.staff_id} value={a.staff_id} disabled={a.remaining_capacity <= 0}>
-              {a.full_name} ({a.current_projects}/3)
+              {a.full_name} ({a.current_projects}/{CAP_BY_ROLE.ambassador})
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedChiefAmbassador}
+          onChange={(e) => setSelectedChiefAmbassador(e.target.value)}
+          className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink"
+        >
+          <option value="">Select chief ambassador</option>
+          {chiefAmbassadors.map((c) => (
+            <option key={c.staff_id} value={c.staff_id} disabled={c.remaining_capacity <= 0}>
+              {c.full_name} ({c.current_projects}/{CAP_BY_ROLE.chief_ambassador})
             </option>
           ))}
         </select>
@@ -143,7 +164,7 @@ export function AssignmentPanel({ unassignedTeams }: { unassignedTeams: Team[] }
 
       <button
         onClick={assign}
-        disabled={saving || !selectedTeam || (!selectedMentor && !selectedAmbassador)}
+        disabled={saving || !selectedTeam || (!selectedMentor && !selectedAmbassador && !selectedChiefAmbassador)}
         className="mt-4 rounded-lg bg-marigold px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50"
       >
         {saving ? "Assigning..." : "Assign"}
