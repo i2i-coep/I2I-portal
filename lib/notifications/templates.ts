@@ -53,6 +53,11 @@ export function emailTemplate(type: string, payload: Payload): { subject: string
         subject: `You've been assigned as ambassador for ${payload.project_code}`,
         body: `Hi ${payload.staff_name}, you've been assigned as ambassador for project ${payload.project_code} — "${payload.team_name}". Log in to the portal to view the project details.`,
       };
+    case "chief_ambassador_assigned":
+      return {
+        subject: `You've been added as Chief Ambassador for ${payload.project_code}`,
+        body: `Hi ${payload.staff_name}, you've been added as Chief Ambassador overseeing project ${payload.project_code} — "${payload.team_name}". Log in to the portal to view the team's mentor, ambassador, and progress.`,
+      };
     case "funding_status_update":
       return {
         subject: `Funding update for ${payload.project_code}`,
@@ -130,6 +135,14 @@ export const EMAIL_TEMPLATE_TYPES: {
     defaultSubject: "You've been assigned as ambassador for {{project_code}}",
     defaultBody:
       'Hi {{staff_name}}, you\'ve been assigned as ambassador for project {{project_code}} — "{{team_name}}". Log in to the portal to view the project details.',
+    variables: ["staff_name", "project_code", "team_name"],
+  },
+  {
+    type: "chief_ambassador_assigned",
+    label: "Chief Ambassador assigned",
+    defaultSubject: "You've been added as Chief Ambassador for {{project_code}}",
+    defaultBody:
+      'Hi {{staff_name}}, you\'ve been added as Chief Ambassador overseeing project {{project_code}} — "{{team_name}}". Log in to the portal to view the team\'s mentor, ambassador, and progress.',
     variables: ["staff_name", "project_code", "team_name"],
   },
   {

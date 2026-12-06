@@ -28,7 +28,9 @@ export async function resolvePortalForCurrentUser(): Promise<PortalDestination> 
   if (staff) {
     if (staff.role === "secretary") return "/portal/secretary";
     if (staff.role === "mentor") return "/portal/mentor";
-    // Chief ambassadors, ambassadors, and heads land in the ambassador portal.
+    // Chief ambassadors, ambassadors, and heads all share the ambassador
+    // portal's login/URL — the Phase 3 loop content a Chief Ambassador sees
+    // once inside is role-gated within that same portal, not a separate one.
     return "/portal/ambassador";
   }
 

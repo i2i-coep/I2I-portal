@@ -21,7 +21,7 @@ type ReadReceipt = { message_id: string; reader_auth_id: string; reader_name: st
 const ROLE_COLORS: Record<string, string> = {
   mentor: "bg-marigold/20 text-marigold",
   ambassador: "bg-sky-500/20 text-sky-400",
-  chief_ambassador: "bg-sky-500/20 text-sky-400",
+  chief_ambassador: "bg-purple-500/20 text-purple-400",
   participant: "bg-emerald-500/20 text-emerald-400",
   secretary: "bg-purple-500/20 text-purple-400",
 };
@@ -29,7 +29,7 @@ const ROLE_COLORS: Record<string, string> = {
 const ROLE_LABELS: Record<string, string> = {
   mentor: "Mentor",
   ambassador: "Ambassador",
-  chief_ambassador: "Ambassador",
+  chief_ambassador: "Chief Ambassador",
   participant: "Team",
   secretary: "Secretary",
 };
