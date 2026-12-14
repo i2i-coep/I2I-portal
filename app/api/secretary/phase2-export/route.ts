@@ -27,7 +27,6 @@ type Row = {
   pitch_deck_path: string | null;
   bills_path: string | null;
   passbook_path: string | null;
-  pan_path: string | null;
   other_documents: OtherDoc[];
 };
 
@@ -54,7 +53,6 @@ const COLUMNS: { header: string; key: keyof Row | string; width: number }[] = [
   { header: "Pitch Deck", key: "pitch_deck_link", width: 16 },
   { header: "Bills / Quotations", key: "bills_link", width: 16 },
   { header: "Passbook Photo", key: "passbook_link", width: 16 },
-  { header: "PAN Photo", key: "pan_link", width: 16 },
   { header: "Other Documents", key: "other_docs_links", width: 30 },
 ];
 
@@ -93,7 +91,7 @@ export async function GET() {
       .from("phase2_applications")
       .select(
         `id, team_id, amount_approved, screening_status, funding_status, mentor_requested, submitted_at,
-         bills_doc_url, passbook_doc_url, pan_doc_url, other_documents,
+         bills_doc_url, passbook_doc_url, other_documents,
          teams(project_code, project_name, college_name, leader_name, leader_email, leader_phone, sectors(prefix, display_name))`
       )
       .order("created_at", { ascending: true });
@@ -137,7 +135,6 @@ export async function GET() {
         pitch_deck_path: phase1?.pitch_deck_url ?? null,
         bills_path: r.bills_doc_url,
         passbook_path: r.passbook_doc_url,
-        pan_path: r.pan_doc_url,
         other_documents: Array.isArray(r.other_documents) ? r.other_documents : [],
       };
     });
@@ -151,7 +148,7 @@ export async function GET() {
     const phase1Paths = new Set<string>();
     for (const row of rows) {
       if (row.pitch_deck_path) phase1Paths.add(row.pitch_deck_path);
-      for (const p of [row.bills_path, row.passbook_path, row.pan_path]) {
+      for (const p of [row.bills_path, row.passbook_path]) {
         if (p) phase2Paths.add(p);
       }
       for (const doc of row.other_documents) {
@@ -283,7 +280,6 @@ export async function GET() {
           pitch_deck_link: link("phase1-uploads", r.pitch_deck_path),
           bills_link: link(BUCKET, r.bills_path),
           passbook_link: link(BUCKET, r.passbook_path),
-          pan_link: link(BUCKET, r.pan_path),
           other_docs_links: otherDocsCell(r.other_documents),
         });
         // Real dropdown in Excel/Sheets for the decision column — keeps the
