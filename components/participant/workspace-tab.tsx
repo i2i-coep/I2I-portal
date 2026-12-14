@@ -13,12 +13,10 @@ type Phase2Data = {
   other_documents: OtherDocument[];
   bills_doc_url: string | null;
   passbook_doc_url: string | null;
-  pan_doc_url: string | null;
   bank_account_holder: string | null;
   bank_account_number: string | null;
   bank_ifsc: string | null;
   bank_name: string | null;
-  pan_number: string | null;
   mentor_requested: boolean | null;
   submitted_at: string | null;
   funding_requested: boolean;
@@ -48,12 +46,10 @@ const EMPTY_PHASE2: Phase2Data = {
   other_documents: [],
   bills_doc_url: null,
   passbook_doc_url: null,
-  pan_doc_url: null,
   bank_account_holder: null,
   bank_account_number: null,
   bank_ifsc: null,
   bank_name: null,
-  pan_number: null,
   mentor_requested: null,
   submitted_at: null,
   funding_requested: false,
@@ -80,7 +76,7 @@ export function Phase2Panel({ teamId }: { teamId: string }) {
       const { data: app, error } = await supabase
         .from("phase2_applications")
         .select(
-          "id, pitch_deck_url, other_documents, bills_doc_url, passbook_doc_url, pan_doc_url, bank_account_holder, bank_account_number, bank_ifsc, bank_name, pan_number, mentor_requested, submitted_at, funding_requested, screening_status, funding_status, amount_approved"
+          "id, pitch_deck_url, other_documents, bills_doc_url, passbook_doc_url, bank_account_holder, bank_account_number, bank_ifsc, bank_name, mentor_requested, submitted_at, funding_requested, screening_status, funding_status, amount_approved"
         )
         .eq("team_id", teamId)
         .maybeSingle();
@@ -114,12 +110,10 @@ export function Phase2Panel({ teamId }: { teamId: string }) {
       label: "Bank Verification",
       done: !!(
         data.passbook_doc_url &&
-        data.pan_doc_url &&
         data.bank_account_holder &&
         data.bank_account_number &&
         data.bank_ifsc &&
-        data.bank_name &&
-        data.pan_number
+        data.bank_name
       ),
       sub: data.passbook_doc_url ? "Submitted" : "Awaiting review",
     },
@@ -190,7 +184,7 @@ export function Phase2Panel({ teamId }: { teamId: string }) {
           {[
             { key: "pitch", label: "1. Pitch Deck" },
             { key: "bills", label: "2. Bills" },
-            { key: "passbook", label: "3. Passbook & PAN" },
+            { key: "passbook", label: "3. Bank & Passbook" },
             { key: "review", label: "4. Review & Submit" },
           ].map((t) => (
             <button
@@ -302,7 +296,6 @@ function PassbookPanel({
     bank_account_number: initial.bank_account_number ?? "",
     bank_ifsc: initial.bank_ifsc ?? "",
     bank_name: initial.bank_name ?? "",
-    pan_number: initial.pan_number ?? "",
   });
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -319,8 +312,6 @@ function PassbookPanel({
     if (!/^[A-Za-z]{4}0[A-Z0-9]{6}$/.test(fields.bank_ifsc.trim()))
       return setError("Enter a valid 11-character IFSC code (e.g. SBIN0001234).");
     if (!fields.bank_name.trim()) return setError("Bank name is required.");
-    if (!/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(fields.pan_number.trim()))
-      return setError("Enter a valid 10-character PAN number (e.g. ABCDE1234F).");
 
     setSaving(true);
     try {
@@ -332,7 +323,6 @@ function PassbookPanel({
           bank_account_number: fields.bank_account_number.trim(),
           bank_ifsc: fields.bank_ifsc.trim().toUpperCase(),
           bank_name: fields.bank_name.trim(),
-          pan_number: fields.pan_number.trim().toUpperCase(),
         })
         .eq("team_id", teamId);
       if (saveErr) throw saveErr;
@@ -340,7 +330,7 @@ function PassbookPanel({
       setTimeout(() => setSavedFlash(false), 2000);
       onSaved();
     } catch (err) {
-      console.error("Failed to save bank/PAN details:", err);
+      console.error("Failed to save bank details:", err);
       setError("Couldn't save your details. Check your connection and try again.");
     } finally {
       setSaving(false);
@@ -354,8 +344,8 @@ function PassbookPanel({
     <div className="mt-4 space-y-5">
       <p className="text-xs text-muted">
         These are used only to disburse approved funding — never for any transaction on our end.
-        Fill in the details below <span className="font-medium text-ink">and</span> upload clear
-        photos — both are required so we can verify quickly.
+        Fill in the details below <span className="font-medium text-ink">and</span> upload a clear
+        photo — both are required so we can verify quickly.
       </p>
 
       <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
@@ -399,29 +389,13 @@ function PassbookPanel({
         </div>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-          PAN (manual entry)
-        </p>
-        <label className="block max-w-xs space-y-1 text-xs font-medium text-muted">
-          PAN number *
-          <input
-            className={`${inputClass} uppercase`}
-            value={fields.pan_number}
-            onChange={(e) => set("pan_number", e.target.value)}
-            placeholder="e.g. ABCDE1234F"
-            maxLength={10}
-          />
-        </label>
-      </div>
-
       <div className="flex items-center gap-3">
         <button
           onClick={saveFields}
           disabled={saving}
           className="rounded-lg bg-marigold px-4 py-2 text-sm font-semibold text-ink hover:brightness-95 disabled:opacity-50"
         >
-          {saving ? "Saving..." : "Save bank & PAN details"}
+          {saving ? "Saving..." : "Save bank details"}
         </button>
         {savedFlash && <span className="text-xs font-medium text-marigold">Saved ✓</span>}
       </div>
@@ -438,19 +412,6 @@ function PassbookPanel({
           onSaved={async (path) => {
             const supabase = createClient();
             await supabase.from("phase2_applications").update({ passbook_doc_url: path }).eq("team_id", teamId);
-            onSaved();
-          }}
-        />
-        <FileUploadField
-          teamId={teamId}
-          kind="pan"
-          label="PAN Card Photo (Front Side)"
-          helpText="Front side only, with the PAN number clearly legible — must match the number entered above."
-          required
-          currentPath={initial.pan_doc_url}
-          onSaved={async (path) => {
-            const supabase = createClient();
-            await supabase.from("phase2_applications").update({ pan_doc_url: path }).eq("team_id", teamId);
             onSaved();
           }}
         />
@@ -489,16 +450,14 @@ function ReviewPanel({
     data.bank_account_number &&
     data.bank_ifsc &&
     data.bank_name &&
-    data.pan_number &&
-    data.passbook_doc_url &&
-    data.pan_doc_url
+    data.passbook_doc_url
   );
   const requiredComplete = !!data.pitch_deck_url && !!data.bills_doc_url && bankComplete;
 
   async function submit() {
     setError(null);
     if (!requiredComplete) {
-      setError("Complete sections 1–3 first — pitch deck, bills, and bank/PAN details are all required.");
+      setError("Complete sections 1–3 first — pitch deck, bills, and bank details are all required.");
       return;
     }
     setSubmitting(true);
@@ -542,9 +501,9 @@ function ReviewPanel({
         </button>
         <button onClick={() => goTo("passbook")} className="w-full text-left">
           <ReviewRow
-            label="3. Bank Details, Passbook & PAN"
+            label="3. Bank Details & Passbook"
             filled={bankComplete}
-            detail={bankComplete ? `${data.bank_name} · ${data.pan_number}` : undefined}
+            detail={bankComplete ? data.bank_name ?? undefined : undefined}
           />
         </button>
       </div>
