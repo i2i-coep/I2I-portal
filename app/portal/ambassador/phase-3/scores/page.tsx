@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getAmbassadorTeams } from "@/lib/ambassador/teams";
-import { AMBASSADOR_SCORE_CRITERIA } from "@/lib/mentorship/ambassador-criteria";
+import { getAmbassadorCriteriaForMeetingType } from "@/lib/mentorship/ambassador-criteria";
 import { MEETING_TYPES } from "@/lib/mentorship/meeting-criteria";
 
 type MeetingRow = {
@@ -79,11 +79,7 @@ export default async function AmbassadorScoresPage() {
                       <tr>
                         <th className="px-4 py-2.5 font-medium">Week</th>
                         <th className="px-4 py-2.5 font-medium">Date</th>
-                        {AMBASSADOR_SCORE_CRITERIA.map((c) => (
-                          <th key={c.key} className="px-4 py-2.5 font-medium">
-                            {c.label}
-                          </th>
-                        ))}
+                        <th className="px-4 py-2.5 font-medium">Criteria Breakdown</th>
                         <th className="px-4 py-2.5 font-medium">Average</th>
                         <th className="px-4 py-2.5 font-medium">Members Present</th>
                         <th className="px-4 py-2.5 font-medium">Minutes of Meeting</th>
@@ -92,15 +88,24 @@ export default async function AmbassadorScoresPage() {
                     <tbody>
                       {MEETING_TYPES.map((type, i) => {
                         const m = teamMeetings.find((x) => x.meeting_type === type);
+                        const criteria = getAmbassadorCriteriaForMeetingType(type);
                         return (
                           <tr key={type} className="border-b border-line last:border-0">
                             <td className="px-4 py-3 font-medium text-ink">Week {i + 1}</td>
                             <td className="px-4 py-3 text-muted">{m ? formatDate(m.meeting_date) : "—"}</td>
-                            {AMBASSADOR_SCORE_CRITERIA.map((c) => (
-                              <td key={c.key} className="px-4 py-3 text-ink-light">
-                                {m?.[c.key] ?? (m ? "—" : "")}
-                              </td>
-                            ))}
+                            <td className="px-4 py-3">
+                              {m && m.ambassador_score != null ? (
+                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-light">
+                                  {criteria.map((c) => (
+                                    <span key={c.key}>
+                                      {c.label}: <span className="font-semibold text-ink">{m[c.key] ?? "—"}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-muted">{m ? "Not scored yet" : "Not raised yet"}</span>
+                              )}
+                            </td>
                             <td className="px-4 py-3">
                               {m?.ambassador_score != null ? (
                                 <span className="font-display font-bold text-marigold">{m.ambassador_score}/10</span>

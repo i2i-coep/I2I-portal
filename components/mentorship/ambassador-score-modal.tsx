@@ -3,16 +3,22 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
-import { AMBASSADOR_SCORE_CRITERIA } from "@/lib/mentorship/ambassador-criteria";
+import {
+  AMBASSADOR_CRITERIA_BY_TYPE,
+  type AmbassadorCriterion,
+  type CriterionKey,
+} from "@/lib/mentorship/ambassador-criteria";
 
-export { AMBASSADOR_SCORE_CRITERIA };
+// Back-compat default (Meet 1's set) for any caller that hasn't been
+// updated to pass its own week-specific `criteria` prop yet.
+const DEFAULT_CRITERIA = AMBASSADOR_CRITERIA_BY_TYPE["Meet 1"];
 
-type CriterionKey = (typeof AMBASSADOR_SCORE_CRITERIA)[number]["key"];
 type Scores = Record<CriterionKey, number | null>;
 
 export function AmbassadorScoreModal({
   meetingId,
   meetingLabel,
+  criteria = DEFAULT_CRITERIA,
   initialScores,
   initialMembersPresent,
   initialMinutes,
@@ -21,6 +27,7 @@ export function AmbassadorScoreModal({
 }: {
   meetingId: string;
   meetingLabel: string;
+  criteria?: AmbassadorCriterion[];
   initialScores: Scores;
   initialMembersPresent: number | null;
   initialMinutes: string | null;
@@ -29,7 +36,7 @@ export function AmbassadorScoreModal({
 }) {
   const [values, setValues] = useState<Record<CriterionKey, string>>(() => {
     const init = {} as Record<CriterionKey, string>;
-    for (const c of AMBASSADOR_SCORE_CRITERIA) init[c.key] = initialScores[c.key]?.toString() ?? "";
+    for (const c of criteria) init[c.key] = initialScores[c.key]?.toString() ?? "";
     return init;
   });
   const [membersPresent, setMembersPresent] = useState(initialMembersPresent?.toString() ?? "");
@@ -37,8 +44,8 @@ export function AmbassadorScoreModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const parsed = AMBASSADOR_SCORE_CRITERIA.map((c) => Number(values[c.key]));
-  const allFilled = AMBASSADOR_SCORE_CRITERIA.every((c) => values[c.key].trim() !== "");
+  const parsed = criteria.map((c) => Number(values[c.key]));
+  const allFilled = criteria.every((c) => values[c.key].trim() !== "");
   const allValid =
     allFilled && parsed.every((n) => !Number.isNaN(n) && n >= 0 && n <= 10 && Number.isInteger(n));
   const average = allValid ? parsed.reduce((a, b) => a + b, 0) / parsed.length : null;
@@ -53,7 +60,7 @@ export function AmbassadorScoreModal({
     try {
       const supabase = createClient();
       const scores: Scores = {} as Scores;
-      for (const c of AMBASSADOR_SCORE_CRITERIA) scores[c.key] = Number(values[c.key]);
+      for (const c of criteria) scores[c.key] = Number(values[c.key]);
       const roundedAverage = Math.round(average * 100) / 100;
       const membersPresentNum = membersPresent.trim() === "" ? null : Number(membersPresent);
 
@@ -109,9 +116,12 @@ export function AmbassadorScoreModal({
         </div>
 
         <div className="mt-4 space-y-3">
-          {AMBASSADOR_SCORE_CRITERIA.map((c) => (
-            <div key={c.key} className="flex items-center justify-between gap-3">
-              <label className="text-sm text-ink-light">{c.label}</label>
+          {criteria.map((c) => (
+            <div key={c.key} className="flex items-start justify-between gap-3">
+              <div>
+                <label className="text-sm text-ink-light">{c.label}</label>
+                {c.question && <p className="mt-0.5 text-xs text-muted">{c.question}</p>}
+              </div>
               <input
                 type="number"
                 min={0}

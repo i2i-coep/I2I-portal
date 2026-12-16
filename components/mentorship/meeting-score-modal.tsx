@@ -89,8 +89,11 @@ export function MeetingScoreModal({
 
         <div className="mt-5 space-y-3">
           {criteria.map((c) => (
-            <div key={c.key} className="flex items-center justify-between gap-3">
-              <label className="text-sm text-ink-light">{c.label}</label>
+            <div key={c.key} className="flex items-start justify-between gap-3">
+              <div>
+                <label className="text-sm text-ink-light">{c.label}</label>
+                {c.question && <p className="mt-0.5 text-xs text-muted">{c.question}</p>}
+              </div>
               <input
                 type="number"
                 min={0}
