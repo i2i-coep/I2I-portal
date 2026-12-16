@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ChevronDown } from "lucide-react";
 import { MeetingScoreModal } from "@/components/mentorship/meeting-score-modal";
-import { MEETING_TYPES, getCriteriaForMeetingType } from "@/lib/mentorship/meeting-criteria";
+import { MEETING_TYPES, WEEK_THEMES, getCriteriaForMeetingType } from "@/lib/mentorship/meeting-criteria";
 import { formatWeekRange, getCurrentWeekNumber } from "@/lib/mentorship/week-dates";
 import type { MentorTeam } from "@/lib/mentor/teams";
 
@@ -42,6 +42,7 @@ function WeekCard({ weekNumber, dateRange, isCurrentWeek, meeting, onConfirmed, 
   const [open, setOpen] = useState(false);
   const [scoring, setScoring] = useState(false);
   const meetingType = MEETING_TYPES[weekNumber - 1];
+  const theme = WEEK_THEMES[meetingType];
 
   async function confirm() {
     if (!meeting) return;
@@ -66,7 +67,7 @@ function WeekCard({ weekNumber, dateRange, isCurrentWeek, meeting, onConfirmed, 
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line text-xs font-semibold text-ink-light">
             {weekNumber}
           </span>
-          <span className="text-sm font-semibold text-ink">Week {weekNumber}</span>
+          <span className="text-sm font-semibold text-ink">{theme?.title ?? `Week ${weekNumber}`}</span>
           {dateRange && <span className="text-xs text-muted">{dateRange}</span>}
           {isCurrentWeek && (
             <span className="rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] font-semibold text-green-400">
@@ -87,6 +88,7 @@ function WeekCard({ weekNumber, dateRange, isCurrentWeek, meeting, onConfirmed, 
 
       {open && (
         <div className="border-t border-line px-4 py-3">
+          {theme?.blurb && <p className="mb-2 text-xs text-muted">{theme.blurb}</p>}
           {!meeting ? (
             <p className="text-sm text-muted">Waiting for the Ambassador to raise this meet.</p>
           ) : (

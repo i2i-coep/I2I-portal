@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { MeetingScoreModal } from "./meeting-score-modal";
 import { AmbassadorScoreModal } from "./ambassador-score-modal";
 import { MEETING_TYPES, getCriteriaForMeetingType } from "@/lib/mentorship/meeting-criteria";
+import { getAmbassadorCriteriaForMeetingType } from "@/lib/mentorship/ambassador-criteria";
 import { formatWeekRange, getCurrentWeekNumber } from "@/lib/mentorship/week-dates";
 
 type Proposal = {
@@ -346,6 +347,7 @@ export function MeetingsPanel({
         <AmbassadorScoreModal
           meetingId={scoringAmbassadorMeeting.id}
           meetingLabel={`Score: ${scoringAmbassadorMeeting.meeting_type}`}
+          criteria={getAmbassadorCriteriaForMeetingType(scoringAmbassadorMeeting.meeting_type)}
           initialScores={{
             ambassador_score_criterion_1: scoringAmbassadorMeeting.ambassador_score_criterion_1,
             ambassador_score_criterion_2: scoringAmbassadorMeeting.ambassador_score_criterion_2,
