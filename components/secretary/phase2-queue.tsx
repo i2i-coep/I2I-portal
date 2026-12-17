@@ -40,6 +40,8 @@ export function Phase2Queue({ initialRows }: { initialRows: Row[] }) {
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingBank, setExportingBank] = useState(false);
+  const [exportBankError, setExportBankError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<{
     accepted: number;
@@ -129,6 +131,32 @@ export function Phase2Queue({ initialRows }: { initialRows: Row[] }) {
     }
   }
 
+  async function exportBankDocuments() {
+    setExportingBank(true);
+    setExportBankError(null);
+    try {
+      const res = await fetch("/api/secretary/bank-documents-export");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Export failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `i2i-bank-details-documents-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Bank & documents export failed:", err);
+      setExportBankError(err instanceof Error ? err.message : "Export failed. Try again.");
+    } finally {
+      setExportingBank(false);
+    }
+  }
+
   async function importDecisions(file: File) {
     setImporting(true);
     setImportError(null);
@@ -167,6 +195,13 @@ export function Phase2Queue({ initialRows }: { initialRows: Row[] }) {
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:items-end">
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
+              onClick={exportBankDocuments}
+              disabled={exportingBank || rows.length === 0}
+              className="whitespace-nowrap rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink-light transition hover:border-marigold hover:text-marigold disabled:opacity-50"
+            >
+              {exportingBank ? "Preparing..." : "⬇ Bank Details & Documents"}
+            </button>
+            <button
               onClick={exportSpreadsheet}
               disabled={exporting || rows.length === 0}
               className="whitespace-nowrap rounded-lg bg-marigold px-4 py-2.5 text-sm font-semibold text-ink disabled:opacity-50"
@@ -195,6 +230,7 @@ export function Phase2Queue({ initialRows }: { initialRows: Row[] }) {
             </label>
           </div>
           {exportError && <p className="max-w-xs text-right text-xs font-medium text-red-500">{exportError}</p>}
+          {exportBankError && <p className="max-w-xs text-right text-xs font-medium text-red-500">{exportBankError}</p>}
           {importError && <p className="max-w-xs text-right text-xs font-medium text-red-500">{importError}</p>}
         </div>
       </div>
