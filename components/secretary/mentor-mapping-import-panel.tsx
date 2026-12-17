@@ -65,11 +65,12 @@ export function MentorMappingImportPanel() {
 
   return (
     <div className="rounded-2xl border border-line bg-surface p-6">
-      <h3 className="font-display text-base font-semibold text-ink">Mentor Mapping (Bulk)</h3>
+      <h3 className="font-display text-base font-semibold text-ink">Mentor-Only Mapping (Touch-up)</h3>
       <p className="mt-1 text-xs text-muted">
-        Download the list of teams still needing a mentor, decide offline who should mentor each
-        project (by domain fit and expertise — no automatic matching), fill in each row&apos;s Mentor
-        Email, then upload it here. Re-uploading safely updates any team already mapped.
+        For mentor-only corrections after the Full Loop Mapping above — swap a single team&apos;s
+        mentor without touching its ambassador. Requires the mentor&apos;s account to already exist.
+        Download the list of teams still needing a mentor, fill in each row&apos;s Mentor Email, then
+        upload it here. Re-uploading safely updates any team already mapped.
       </p>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">

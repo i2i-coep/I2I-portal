@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AssignmentPanel } from "@/components/secretary/assignment-panel";
 import { ReassignmentPanel } from "@/components/secretary/reassignment-panel";
 import { MentorMappingImportPanel } from "@/components/secretary/mentor-mapping-import-panel";
+import { LoopMappingImportPanel } from "@/components/secretary/loop-mapping-import-panel";
 import { AutoMatchPanel } from "@/components/secretary/auto-match-panel";
 import { TimelineLockPanel } from "@/components/secretary/timeline-lock-panel";
 import { TeamScoringRecords } from "@/components/mentorship/team-scoring-records";
@@ -84,6 +85,10 @@ export default async function Phase3Page() {
       <p className="mt-1 text-sm text-muted">
         Review internal feedback logs registered by Mentors &amp; Ambassadors.
       </p>
+
+      <div className="mt-6">
+        <LoopMappingImportPanel />
+      </div>
 
       <div className="mt-6">
         <MentorMappingImportPanel />

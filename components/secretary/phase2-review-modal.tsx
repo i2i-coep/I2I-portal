@@ -60,12 +60,10 @@ export function Phase2ReviewModal({
     other_documents: { name: string; path: string; uploaded_at: string }[];
     bills_doc_url: string | null;
     passbook_doc_url: string | null;
-    pan_doc_url: string | null;
     bank_account_holder: string | null;
     bank_account_number: string | null;
     bank_ifsc: string | null;
     bank_name: string | null;
-    pan_number: string | null;
     mentor_requested: boolean | null;
     funding_status: string;
     amount_approved: number | null;
@@ -78,7 +76,7 @@ export function Phase2ReviewModal({
     const supabase = createClient();
     supabase
       .from("phase2_applications")
-      .select("team_id, pitch_deck_url, other_documents, bills_doc_url, passbook_doc_url, pan_doc_url, bank_account_holder, bank_account_number, bank_ifsc, bank_name, pan_number, mentor_requested, funding_status, amount_approved")
+      .select("team_id, pitch_deck_url, other_documents, bills_doc_url, passbook_doc_url, bank_account_holder, bank_account_number, bank_ifsc, bank_name, mentor_requested, funding_status, amount_approved")
       .eq("id", applicationId)
       .single()
       .then(({ data }) => {
@@ -185,11 +183,9 @@ export function Phase2ReviewModal({
             <p><span className="text-muted">Account number:</span> <span className="text-ink">{app?.bank_account_number || "—"}</span></p>
             <p><span className="text-muted">IFSC:</span> <span className="text-ink">{app?.bank_ifsc || "—"}</span></p>
             <p><span className="text-muted">Bank name:</span> <span className="text-ink">{app?.bank_name || "—"}</span></p>
-            <p><span className="text-muted">PAN number:</span> <span className="text-ink">{app?.pan_number || "—"}</span></p>
           </div>
           <div className="mt-3 space-y-2">
             <DocLink label="Bank Passbook Photo" path={app?.passbook_doc_url ?? null} />
-            <DocLink label="PAN Card Photo (Front)" path={app?.pan_doc_url ?? null} />
           </div>
         </div>
 

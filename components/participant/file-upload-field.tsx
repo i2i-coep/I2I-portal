@@ -9,7 +9,6 @@ export type FileKind =
   | "pitch-deck"
   | "bills"
   | "passbook"
-  | "pan"
   | "phase1-ppt";
 
 const KIND_CONFIG: Record<
@@ -38,12 +37,6 @@ const KIND_CONFIG: Record<
     ],
   },
   passbook: {
-    accept: ".pdf,.jpg,.jpeg,.png",
-    extensions: ["pdf", "jpg", "jpeg", "png"],
-    maxMB: 10,
-    mime: ["application/pdf", "image/jpeg", "image/png"],
-  },
-  pan: {
     accept: ".pdf,.jpg,.jpeg,.png",
     extensions: ["pdf", "jpg", "jpeg", "png"],
     maxMB: 10,
