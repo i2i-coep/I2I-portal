@@ -32,12 +32,13 @@ function cellText(row: ExcelJS.Row, col: number | null): string {
 }
 
 // Same password scheme as every other staff-import route: lastname_<first 4
-// chars of email local-part>, lowercased.
-function makePassword(lastName: string, email: string): string {
-  const cleanLast = lastName.toLowerCase().replace(/[^a-z0-9]/g, "");
+// chars of email local-part>, lowercased. When no surname was given, falls
+// back to the first name so a missing surname never blocks account creation.
+function makePassword(nameForPassword: string, email: string): string {
+  const cleanName = nameForPassword.toLowerCase().replace(/[^a-z0-9]/g, "");
   const localPart = email.split("@")[0] ?? "";
   const cleanLocal = localPart.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4);
-  return `${cleanLast}_${cleanLocal}`;
+  return `${cleanName}_${cleanLocal}`;
 }
 
 type ParsedRow = {
@@ -72,12 +73,12 @@ async function ensureStaff(
     }
     return { id: existing.id, fullName: existing.full_name, created: false };
   }
-  if (!firstName || !lastName) {
-    return { error: `${email} has no account yet — ${roleLabel} First Name and Last Name are required to create one` };
+  if (!firstName) {
+    return { error: `${email} has no account yet — ${roleLabel} First Name is required to create one` };
   }
 
-  const fullName = `${firstName} ${lastName}`;
-  const password = makePassword(lastName, email);
+  const fullName = lastName ? `${firstName} ${lastName}` : firstName;
+  const password = makePassword(lastName || firstName, email);
 
   const { data: authData, error: authErr } = await admin.auth.admin.createUser({
     email,
