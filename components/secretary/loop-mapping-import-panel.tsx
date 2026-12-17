@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type RowResult = { code: string; mentor: string; ambassador: string; status: "assigned" | "error"; detail: string };
+type RoleOutcome = { status: "assigned" | "skipped" | "error"; detail: string };
+type RowResult = { code: string; mentor: RoleOutcome; ambassador: RoleOutcome };
 type AccountCreated = { email: string; role: string; password: string; fullName: string };
 
 export function LoopMappingImportPanel() {
@@ -60,8 +61,14 @@ export function LoopMappingImportPanel() {
     }
   }
 
-  const assignedRows = result?.results.filter((r) => r.status === "assigned") ?? [];
-  const errorRows = result?.results.filter((r) => r.status === "error") ?? [];
+  const rowsWithAssignment = result?.results.filter((r) => r.mentor.status === "assigned" || r.ambassador.status === "assigned") ?? [];
+  const rowsWithError = result?.results.filter((r) => r.mentor.status === "error" || r.ambassador.status === "error") ?? [];
+
+  function roleLine(label: string, outcome: RoleOutcome) {
+    if (outcome.status === "assigned") return `${label}: ${outcome.detail}`;
+    if (outcome.status === "skipped") return `${label}: not yet decided`;
+    return `${label} ✕ ${outcome.detail}`;
+  }
 
   return (
     <div className="rounded-2xl border border-marigold/30 bg-surface p-6">
@@ -71,7 +78,9 @@ export function LoopMappingImportPanel() {
         template, fill in one row per project with who you&apos;ve decided for Mentor and Ambassador
         (an ambassador can repeat across up to 2 rows — same for a mentor). If an email doesn&apos;t
         already have a portal account, also fill its First/Last Name and one will be created
-        automatically; if the email already has an account, First/Last Name can be left blank. Chief
+        automatically; if the email already has an account, First/Last Name can be left blank. Leave
+        Mentor or Ambassador blank for a project you haven&apos;t decided yet — it&apos;s skipped and
+        left as-is, not treated as an error, so you can fill it in on a later upload. Chief
         Ambassador allotment stays separate — use the panels below for that. Re-uploading safely
         updates any project already mapped.
       </p>
@@ -124,23 +133,23 @@ export function LoopMappingImportPanel() {
             </div>
           )}
 
-          {assignedRows.length > 0 && (
+          {rowsWithAssignment.length > 0 && (
             <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-2 text-xs">
-              <p className="font-semibold text-ink-light">Loops created:</p>
-              {assignedRows.map((r, i) => (
+              <p className="font-semibold text-ink-light">Loops updated:</p>
+              {rowsWithAssignment.map((r, i) => (
                 <p key={i} className="text-ink-light">
-                  {r.code}: {r.mentor} (mentor) · {r.ambassador} (ambassador)
+                  {r.code}: {roleLine("Mentor", r.mentor)} · {roleLine("Ambassador", r.ambassador)}
                 </p>
               ))}
             </div>
           )}
 
-          {errorRows.length > 0 && (
+          {rowsWithError.length > 0 && (
             <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-red-500/20 bg-red-500/5 p-2 text-xs">
               <p className="font-semibold text-red-400">Rows with problems:</p>
-              {errorRows.map((r, i) => (
+              {rowsWithError.map((r, i) => (
                 <p key={i} className="text-red-400">
-                  {r.code}: {r.detail}
+                  {r.code}: {roleLine("Mentor", r.mentor)} · {roleLine("Ambassador", r.ambassador)}
                 </p>
               ))}
             </div>
