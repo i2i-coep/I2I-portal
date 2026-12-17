@@ -210,92 +210,72 @@ export async function POST(request: Request) {
       (existingStaffRaw ?? []).map((s) => [s.email.toLowerCase(), s as StaffRecord])
     );
 
-    const accountsCreated: { email: string; role: string; password: string; fullName: string }[] = [];
-    const results: { code: string; mentor: string; ambassador: string; status: "assigned" | "error"; detail: string }[] = [];
+    type RoleOutcome = { status: "assigned" | "skipped" | "error"; detail: string };
 
-    for (const row of rows) {
-      const teamId = teamByCode.get(row.code);
-      if (!teamId) {
-        results.push({ code: row.code, mentor: row.mentorEmail, ambassador: row.ambEmail, status: "error", detail: "Project code not found." });
-        continue;
-      }
+    async function assignRole(
+      teamId: string,
+      email: string,
+      firstName: string,
+      lastName: string,
+      role: "mentor" | "ambassador",
+      roleLabel: string
+    ): Promise<RoleOutcome> {
+      // Blank email = "not yet decided" — leave this role untouched for this
+      // team rather than erroring or clearing an existing assignment.
+      if (!email) return { status: "skipped", detail: "Not yet decided — left as-is." };
 
-      const mentorResult = await ensureStaff(
-        admin,
-        staffByEmail,
-        row.mentorEmail,
-        row.mentorFirst,
-        row.mentorLast,
-        "mentor",
-        "Mentor",
-        accountsCreated
-      );
-      const ambResult = await ensureStaff(
-        admin,
-        staffByEmail,
-        row.ambEmail,
-        row.ambFirst,
-        row.ambLast,
-        "ambassador",
-        "Ambassador",
-        accountsCreated
-      );
-
-      const prereqErrors: string[] = [];
-      if ("error" in mentorResult) prereqErrors.push(`Mentor: ${mentorResult.error}`);
-      if ("error" in ambResult) prereqErrors.push(`Ambassador: ${ambResult.error}`);
-      if (prereqErrors.length > 0) {
-        results.push({ code: row.code, mentor: row.mentorEmail, ambassador: row.ambEmail, status: "error", detail: prereqErrors.join(" / ") });
-        continue;
-      }
-      const mentor = mentorResult as { id: string; fullName: string; created: boolean };
-      const ambassador = ambResult as { id: string; fullName: string; created: boolean };
+      const ensured = await ensureStaff(admin, staffByEmail, email, firstName, lastName, role, roleLabel, accountsCreated);
+      if ("error" in ensured) return { status: "error", detail: ensured.error };
 
       // Reassignment-safe: the capacity/role-sanity trigger on
       // project_assignments only fires on INSERT, and (team_id,
       // assignment_role) is unique, so an existing row has to be removed
       // first rather than updated in place.
-      await admin.from("project_assignments").delete().eq("team_id", teamId).eq("assignment_role", "mentor");
-      const { error: mentorInsertErr } = await admin
+      await admin.from("project_assignments").delete().eq("team_id", teamId).eq("assignment_role", role);
+      const { error: insertErr } = await admin
         .from("project_assignments")
-        .insert({ team_id: teamId, staff_id: mentor.id, assignment_role: "mentor" });
+        .insert({ team_id: teamId, staff_id: ensured.id, assignment_role: role });
 
-      await admin.from("project_assignments").delete().eq("team_id", teamId).eq("assignment_role", "ambassador");
-      const { error: ambInsertErr } = await admin
-        .from("project_assignments")
-        .insert({ team_id: teamId, staff_id: ambassador.id, assignment_role: "ambassador" });
-
-      const insertErrors: string[] = [];
-      if (mentorInsertErr) insertErrors.push(`Mentor assignment: ${mentorInsertErr.message}`);
-      if (ambInsertErr) insertErrors.push(`Ambassador assignment: ${ambInsertErr.message}`);
-
-      results.push({
-        code: row.code,
-        mentor: mentor.fullName,
-        ambassador: ambassador.fullName,
-        status: insertErrors.length > 0 ? "error" : "assigned",
-        detail: insertErrors.length > 0 ? insertErrors.join(" / ") : "Loop created.",
-      });
+      if (insertErr) return { status: "error", detail: `${ensured.fullName}: ${insertErr.message}` };
+      return { status: "assigned", detail: ensured.fullName };
     }
+
+    const accountsCreated: { email: string; role: string; password: string; fullName: string }[] = [];
+    const results: { code: string; mentor: RoleOutcome; ambassador: RoleOutcome }[] = [];
+
+    for (const row of rows) {
+      const teamId = teamByCode.get(row.code);
+      if (!teamId) {
+        results.push({
+          code: row.code,
+          mentor: { status: "error", detail: "Project code not found." },
+          ambassador: { status: "error", detail: "Project code not found." },
+        });
+        continue;
+      }
+
+      const mentor = await assignRole(teamId, row.mentorEmail, row.mentorFirst, row.mentorLast, "mentor", "Mentor");
+      const ambassador = await assignRole(teamId, row.ambEmail, row.ambFirst, row.ambLast, "ambassador", "Ambassador");
+
+      results.push({ code: row.code, mentor, ambassador });
+    }
+
+    const assignedCount = results.filter((r) => r.mentor.status === "assigned" || r.ambassador.status === "assigned").length;
+    const skippedCount = results.filter((r) => r.mentor.status === "skipped" || r.ambassador.status === "skipped").length;
+    const errorCount = results.filter((r) => r.mentor.status === "error" || r.ambassador.status === "error").length;
 
     await admin.from("audit_logs").insert({
       actor_id: user.id,
       actor_name: "Secretary",
       action: "loop_mapping_import",
       target_type: "project_assignments",
-      details: {
-        assigned: results.filter((r) => r.status === "assigned").length,
-        errors: results.filter((r) => r.status === "error").length,
-        accounts_created: accountsCreated.length,
-      },
+      details: { rows_with_an_assignment: assignedCount, rows_with_a_skip: skippedCount, rows_with_an_error: errorCount, accounts_created: accountsCreated.length },
     });
 
     return NextResponse.json({
       results,
       accountsCreated,
-      message: `Created ${results.filter((r) => r.status === "assigned").length} loop${
-        results.filter((r) => r.status === "assigned").length === 1 ? "" : "s"
-      } (mentor + ambassador), ${accountsCreated.length} new account${accountsCreated.length === 1 ? "" : "s"} created.`,
+      message: `Processed ${results.length} project${results.length === 1 ? "" : "s"}: ${assignedCount} with at least one role assigned, ${skippedCount} with a role left for later, ${errorCount} with a problem. ${accountsCreated.length} new account${accountsCreated.length === 1 ? "" : "s"} created.`,
     });
   } catch (err) {
     console.error("Loop mapping import failed:", err);
