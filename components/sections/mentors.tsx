@@ -15,6 +15,8 @@ const leadership = [
   { name: 'Dr. AM More', role: 'Faculty Advisor', org: 'i2i', initials: 'AM', photo: '/mentors/am-more.jpg' },
   { name: 'Mr. Swapnil Mali', role: 'AGM', org: 'BIEL', initials: 'SM', photo: '/mentors/swapnil-mali.jpg' },
   { name: 'Ms. Mayuri Kamble', role: 'Project Research Assistant', org: 'i2i', initials: 'MK', photo: '/mentors/mayuri-kamble.jpg' },
+  { name: 'Mr. Mihir Khangar', role: 'Secretary (2026-27)', org: 'i2i', initials: 'MK', photo: '/mentors/mihir-khangar.jpg' },
+  { name: 'Mr. Aman Mulla', role: 'Joint Secretary (2026-27)', org: 'i2i', initials: 'AM', photo: '/mentors/aman-mulla.jpg' },
 ]
 
 // Past student Secretaries who have run i2i's day-to-day operations each
@@ -107,7 +109,7 @@ export function Mentors() {
         <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
           Leadership
         </p>
-        <StaggerGroup className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <StaggerGroup className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {leadership.map((m) => (
             <StaggerItem key={m.name}>
               <PersonCard m={m} />
