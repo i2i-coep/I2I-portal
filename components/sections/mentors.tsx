@@ -3,7 +3,6 @@
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { Section, SectionHeader } from '@/components/section'
-import { LinkedInIcon } from '@/components/social-icons'
 import { StaggerGroup, StaggerItem, Reveal } from '@/components/motion-primitives'
 
 // Leadership sourced verbatim from i2i.org.in's "Our Backbone" and "Our
@@ -17,6 +16,19 @@ const leadership = [
   { name: 'Ms. Mayuri Kamble', role: 'Project Research Assistant', org: 'i2i', initials: 'MK', photo: '/mentors/mayuri-kamble.jpg' },
   { name: 'Mr. Mihir Khangar', role: 'Secretary (2026-27)', org: 'i2i', initials: 'MK', photo: '/mentors/mihir-khangar.jpg' },
   { name: 'Mr. Aman Mulla', role: 'Joint Secretary (2026-27)', org: 'i2i', initials: 'AM', photo: '/mentors/aman-mulla.jpg' },
+]
+
+// I2I 2026-27 core team — Chief Ambassadors grouped by the portfolio each
+// one owns, sourced from the Secretary's own portfolio-distribution sheet.
+const coreTeam = [
+  { portfolio: 'Web', names: 'Yash Shingavi' },
+  { portfolio: 'Eaton Relations', names: 'Priyanshu Salve, Prajakta Adlinge' },
+  { portfolio: 'Ambassador Relations', names: 'Akanksha Hange, Avishkar Kadam' },
+  { portfolio: 'Project Management', names: 'Sanchit Patil, Jeevika Takpere, Riddhi Narkhede' },
+  { portfolio: 'Events', names: 'Jayraj Chavan, Riddhi Lohiya' },
+  { portfolio: 'Research', names: 'Rohan Mundada, Rammya Shete' },
+  { portfolio: 'Design', names: 'Tejashwi Ingale, Sanchit Patil' },
+  { portfolio: 'VFX / Media', names: 'Mahesh Chavan, Aryan Divekar, Sanskar Satalkar, Shambhuraje Gosavi' },
 ]
 
 // Past student Secretaries who have run i2i's day-to-day operations each
@@ -85,12 +97,6 @@ function PersonCard({
         <p className={`font-semibold leading-tight ${compact ? 'text-xs' : 'text-sm'}`}>{m.name}</p>
         <p className="text-xs text-primary">{m.role}</p>
         <p className="text-[11px] text-muted-foreground">{m.org}</p>
-        <span
-          className="mt-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-          aria-hidden="true"
-        >
-          <LinkedInIcon className="size-4" />
-        </span>
       </div>
     </motion.div>
   )
@@ -113,6 +119,22 @@ export function Mentors() {
           {leadership.map((m) => (
             <StaggerItem key={m.name}>
               <PersonCard m={m} />
+            </StaggerItem>
+          ))}
+        </StaggerGroup>
+      </div>
+
+      <div className="mt-12">
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
+          I2I Core Team
+        </p>
+        <StaggerGroup className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {coreTeam.map((c) => (
+            <StaggerItem key={c.portfolio}>
+              <div className="glass flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+                <span className="text-xs text-primary">{c.portfolio}</span>
+                <span className="text-right text-sm font-semibold leading-tight">{c.names}</span>
+              </div>
             </StaggerItem>
           ))}
         </StaggerGroup>
