@@ -9,12 +9,12 @@ const ROLE_LABELS: Record<string, string> = {
   mentor: "Mentor",
 };
 
-// Same scheme as the Ambassador/Chief Ambassador bulk-import routes:
-// lastname_<first 4 of email>, lowercased. Reproducible from data already
-// stored, since full_name was always built as `${firstName} ${lastName}`
-// with firstName guaranteed to be a single word — splitting off the first
-// token and rejoining the rest recovers the original lastName exactly,
-// even when it has multiple words itself (e.g. "Warad Amol Asare").
+// Fallback only: lastname_<first 4 of email>, lowercased, derived by
+// splitting full_name on whitespace. This is an approximation — it breaks
+// whenever the original "First Name" column had more than one word (common
+// with Indian names, e.g. "Vedika Pankaj" + "Surwade") — so whenever this
+// path runs we also force-set the real auth password to match what we send,
+// rather than hoping the guess matches whatever was set at import time.
 function makeStaffPassword(fullName: string, email: string): string {
   const parts = fullName.trim().split(/\s+/);
   const lastName = parts.slice(1).join(" ") || parts[0];
@@ -68,9 +68,52 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Couldn't read the notification queue." }, { status: 500 });
     }
     if ((!pending || pending.length === 0) && staffId) {
+      // Status "pending" found nothing — but a row may already exist with
+      // status "sent" (a prior manual send or cron drain already consumed
+      // it) or "error". That row's payload still holds the exact password
+      // set on the account at creation time, so reuse it rather than
+      // guessing one from full_name, which breaks for multi-word first
+      // names (e.g. "Vedika Pankaj" + "Surwade").
+      const { data: anyExisting } = await admin
+        .from("notification_queue")
+        .select("*")
+        .eq("staff_id", staffId)
+        .eq("type", "staff_account_created")
+        .eq("channel", "email")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (anyExisting) {
+        try {
+          await dispatchNotification(anyExisting, admin);
+          await admin
+            .from("notification_queue")
+            .update({ status: "sent", sent_at: new Date().toISOString(), error: null })
+            .eq("id", anyExisting.id);
+          await admin.from("audit_logs").insert({
+            actor_id: user.id,
+            actor_name: "Secretary",
+            action: "notification_sent_now",
+            target_type: "staff_profiles",
+            target_id: staffId,
+            details: { sent: 1, failed: 0, resent: true },
+          });
+          return NextResponse.json({ sent: 1, message: "Sent 1 email immediately." });
+        } catch (e) {
+          const message = e instanceof Error ? e.message : "Unknown error";
+          await admin
+            .from("notification_queue")
+            .update({ attempts: anyExisting.attempts + 1, error: message })
+            .eq("id", anyExisting.id);
+          return NextResponse.json({ error: message }, { status: 502 });
+        }
+      }
+
       // Nothing was ever queued — likely an account created before this
-      // notification type existed. Recompute the same welcome email fresh
-      // rather than telling the Secretary there's nothing to send.
+      // notification type existed. Recompute a password AND force-set it
+      // on the actual auth account, so the email we send is guaranteed to
+      // match what will actually log them in.
       const { data: staffRow } = await admin
         .from("staff_profiles")
         .select("full_name, email, role")
@@ -87,11 +130,17 @@ export async function POST(request: Request) {
         );
       }
 
+      const password = makeStaffPassword(staffRow.full_name, staffRow.email);
+      const { error: pwErr } = await admin.auth.admin.updateUserById(staffId, { password });
+      if (pwErr) {
+        return NextResponse.json({ error: `Couldn't set a password for this account: ${pwErr.message}` }, { status: 500 });
+      }
+
       const payload = {
         full_name: staffRow.full_name,
         role_label: roleLabel,
         login_email: staffRow.email,
-        login_password: makeStaffPassword(staffRow.full_name, staffRow.email),
+        login_password: password,
       };
 
       try {
