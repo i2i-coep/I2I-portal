@@ -7,10 +7,12 @@ import { dispatchNotification } from "@/lib/notifications";
 // through ~70 sequential email sends.
 export const maxDuration = 60;
 
-// Same scheme as every other staff-import route: lastname_<first 4 of
-// email>, lowercased. Reproducible from full_name + email alone, so an
-// account created before "staff_account_created" existed (or whose queue
-// row was never created) can still get a correct welcome email.
+// Fallback only: lastname_<first 4 of email>, lowercased, derived by
+// splitting full_name on whitespace. This is an approximation — it breaks
+// whenever the original "First Name" column had more than one word (common
+// with Indian names, e.g. "Vedika Pankaj" + "Surwade") — so whenever this
+// path runs we also force-set the real auth password to match what we send,
+// rather than hoping the guess matches whatever was set at import time.
 function makeStaffPassword(fullName: string, email: string): string {
   const parts = fullName.trim().split(/\s+/);
   const lastName = parts.slice(1).join(" ") || parts[0];
@@ -27,33 +29,42 @@ async function sendOne(
   mentor: { id: string; full_name: string; email: string }
 ): Promise<Result> {
   try {
-    const { data: pending } = await admin
+    // The oldest queue row for this mentor — regardless of status — is the
+    // one written at account-creation time, with the exact password that
+    // was actually set on the auth account. Reusing it (even if it was
+    // already marked "sent" by an earlier manual send or cron drain) is
+    // always correct; recomputing from full_name is only a last resort.
+    const { data: existing } = await admin
       .from("notification_queue")
       .select("id, type, channel, recipient_email, recipient_phone, payload")
       .eq("staff_id", mentor.id)
       .eq("type", "staff_account_created")
       .eq("channel", "email")
-      .eq("status", "pending")
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
 
-    if (pending) {
-      await dispatchNotification(pending, admin);
+    if (existing) {
+      await dispatchNotification(existing, admin);
       await admin
         .from("notification_queue")
         .update({ status: "sent", sent_at: new Date().toISOString(), error: null })
-        .eq("id", pending.id);
+        .eq("id", existing.id);
       return { id: mentor.id, full_name: mentor.full_name, email: mentor.email, status: "sent" };
     }
 
-    // Nothing was ever queued for this mentor — recompute the same welcome
-    // email fresh rather than skipping them.
+    // Nothing was ever queued for this mentor — recompute a password AND
+    // force-set it on the actual auth account, so the email we send is
+    // guaranteed to match what will actually log them in.
+    const password = makeStaffPassword(mentor.full_name, mentor.email);
+    const { error: pwErr } = await admin.auth.admin.updateUserById(mentor.id, { password });
+    if (pwErr) throw new Error(`Couldn't set a password for this account: ${pwErr.message}`);
+
     const payload = {
       full_name: mentor.full_name,
       role_label: "Mentor",
       login_email: mentor.email,
-      login_password: makeStaffPassword(mentor.full_name, mentor.email),
+      login_password: password,
     };
     await dispatchNotification(
       { id: "", type: "staff_account_created", channel: "email", recipient_email: mentor.email, recipient_phone: null, payload },
