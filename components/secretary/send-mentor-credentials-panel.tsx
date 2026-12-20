@@ -10,6 +10,8 @@ export function SendMentorCredentialsPanel() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Response | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   async function sendAll() {
     setSending(true);
@@ -28,6 +30,31 @@ export function SendMentorCredentialsPanel() {
     }
   }
 
+  async function exportCredentials() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const res = await fetch("/api/secretary/mentor-credentials-export");
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Export failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `i2i-mentor-login-credentials-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : "Export failed. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const failedRows = result?.results.filter((r) => r.status === "error") ?? [];
 
   return (
@@ -36,16 +63,27 @@ export function SendMentorCredentialsPanel() {
       <p className="mt-1 text-xs text-muted">
         Emails every active Mentor their login email and password in one go — the same welcome email
         normally queued when their account is created. Anyone whose email was never sent gets it
-        freshly generated now. This sends real email immediately; there&apos;s no undo.
+        freshly generated now. This sends real email immediately; there&apos;s no undo. If your email
+        provider is rate-limited, use the download button instead to get an Excel sheet with every
+        mentor&apos;s exact login details and ready-to-paste email text, for sending manually.
       </p>
 
       {!confirming ? (
-        <button
-          onClick={() => setConfirming(true)}
-          className="mt-3 rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink-light transition hover:border-marigold hover:text-marigold"
-        >
-          Send to All Mentors
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            onClick={() => setConfirming(true)}
+            className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink-light transition hover:border-marigold hover:text-marigold"
+          >
+            Send to All Mentors
+          </button>
+          <button
+            onClick={exportCredentials}
+            disabled={exporting}
+            className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink-light transition hover:border-marigold hover:text-marigold disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {exporting ? "Preparing..." : "Download Credentials (for manual send)"}
+          </button>
+        </div>
       ) : (
         <div className="mt-3 rounded-xl border border-marigold/30 bg-marigold/10 p-4">
           <p className="text-sm font-medium text-ink">
@@ -71,6 +109,7 @@ export function SendMentorCredentialsPanel() {
       )}
 
       {error && <p className="mt-3 text-xs font-medium text-red-500">{error}</p>}
+      {exportError && <p className="mt-3 text-xs font-medium text-red-500">{exportError}</p>}
 
       {result && (
         <div className="mt-4 rounded-xl border border-line bg-paper p-4 text-sm">
