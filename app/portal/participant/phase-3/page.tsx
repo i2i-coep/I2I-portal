@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getMyTeam } from "@/lib/participant/team";
 import { WeeklyTargets } from "@/components/weekly-targets";
+import { fundingStatusLabel, fundingIsDecided } from "@/lib/participant/funding-status";
 
 export default async function ParticipantPhase3Dashboard() {
   const supabase = await createClient();
@@ -12,7 +13,7 @@ export default async function ParticipantPhase3Dashboard() {
       .from("project_assignments")
       .select("assignment_role, staff_profiles(full_name)")
       .eq("team_id", team.id),
-    supabase.from("phase2_applications").select("amount_approved").eq("team_id", team.id).maybeSingle(),
+    supabase.from("phase2_applications").select("funding_status").eq("team_id", team.id).maybeSingle(),
     supabase.from("teams").select("timeline_locked").eq("id", team.id).single(),
   ]);
 
@@ -32,18 +33,23 @@ export default async function ParticipantPhase3Dashboard() {
             Your project has moved into Phase 3.1 — Mentorship!
           </h2>
           <p className="mt-1.5 max-w-2xl text-sm text-ink-light">
-            Your funding has been approved and your mentor and ambassador are assigned below. Download the
-            timeline template, fill in your weekly plan, and upload it to get started.
+            {fundingIsDecided(p2?.funding_status)
+              ? "Your funding has been approved and your mentor, ambassador and chief ambassador are assigned below."
+              : "Your mentor, ambassador and chief ambassador are assigned below."}{" "}
+            Download the timeline template, fill in your weekly plan, and upload it to get started.
           </p>
         </div>
       )}
 
-      <div className="grid gap-4 rounded-2xl border border-line bg-surface p-6 sm:grid-cols-3">
+      <div className="grid gap-4 rounded-2xl border border-line bg-surface p-6 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="text-xs uppercase text-muted">Approved Funding</p>
+          <p className="text-xs uppercase text-muted">Funding Status</p>
           <p className="mt-1 font-display text-lg font-bold text-marigold">
-            {p2?.amount_approved != null ? `₹${p2.amount_approved}` : "Pending"}
+            {fundingStatusLabel(p2?.funding_status)}
           </p>
+          {fundingIsDecided(p2?.funding_status) && (
+            <p className="mt-0.5 text-[11px] text-muted">Amount visible end of January</p>
+          )}
         </div>
         <div>
           <p className="text-xs uppercase text-muted">Assigned Mentor</p>
@@ -52,6 +58,10 @@ export default async function ParticipantPhase3Dashboard() {
         <div>
           <p className="text-xs uppercase text-muted">Assigned Ambassador</p>
           <p className="mt-1 text-sm font-medium text-ink">{toStaffName("ambassador")}</p>
+        </div>
+        <div>
+          <p className="text-xs uppercase text-muted">Assigned Chief Ambassador</p>
+          <p className="mt-1 text-sm font-medium text-ink">{toStaffName("chief_ambassador")}</p>
         </div>
       </div>
 

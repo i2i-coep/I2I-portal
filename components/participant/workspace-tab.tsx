@@ -6,6 +6,7 @@ import { FileUploadField } from "./file-upload-field";
 import { OtherDocumentsField, type OtherDocument } from "./other-documents-field";
 import { RejectedPanel } from "./rejected-panel";
 import { Phase1SubmissionPanel } from "./phase1-submission-panel";
+import { fundingStatusLabel, fundingIsDecided } from "@/lib/participant/funding-status";
 
 type Phase2Data = {
   id: string | null;
@@ -22,7 +23,6 @@ type Phase2Data = {
   funding_requested: boolean;
   screening_status: string;
   funding_status: string;
-  amount_approved: number | null;
 };
 
 export function WorkspaceTab({ teamId, status }: { teamId: string; status: string }) {
@@ -55,7 +55,6 @@ const EMPTY_PHASE2: Phase2Data = {
   funding_requested: false,
   screening_status: "pending",
   funding_status: "under_review",
-  amount_approved: null,
 };
 
 export function Phase2Panel({ teamId }: { teamId: string }) {
@@ -76,7 +75,7 @@ export function Phase2Panel({ teamId }: { teamId: string }) {
       const { data: app, error } = await supabase
         .from("phase2_applications")
         .select(
-          "id, pitch_deck_url, other_documents, bills_doc_url, passbook_doc_url, bank_account_holder, bank_account_number, bank_ifsc, bank_name, mentor_requested, submitted_at, funding_requested, screening_status, funding_status, amount_approved"
+          "id, pitch_deck_url, other_documents, bills_doc_url, passbook_doc_url, bank_account_holder, bank_account_number, bank_ifsc, bank_name, mentor_requested, submitted_at, funding_requested, screening_status, funding_status"
         )
         .eq("team_id", teamId)
         .maybeSingle();
@@ -117,7 +116,13 @@ export function Phase2Panel({ teamId }: { teamId: string }) {
       ),
       sub: data.passbook_doc_url ? "Submitted" : "Awaiting review",
     },
-    { label: "Funding Allotment", done: data.amount_approved != null, sub: data.amount_approved != null ? `Allocated ₹${data.amount_approved}` : "Pending" },
+    {
+      label: "Funding Allotment",
+      done: fundingIsDecided(data.funding_status),
+      sub: fundingIsDecided(data.funding_status)
+        ? `${fundingStatusLabel(data.funding_status)} — amount visible end of January`
+        : fundingStatusLabel(data.funding_status),
+    },
     { label: "Jury & Mentors", done: false, sub: "Pending" },
   ];
 

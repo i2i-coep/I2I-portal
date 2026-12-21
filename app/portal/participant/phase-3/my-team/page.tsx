@@ -51,6 +51,9 @@ export default async function ParticipantPhase3MyTeam() {
 
         <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-widest text-sky-400">Assigned Ambassador</p>
         <ContactTable staff={toStaff("ambassador")} />
+
+        <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-widest text-purple-400">Assigned Chief Ambassador</p>
+        <ContactTable staff={toStaff("chief_ambassador")} />
       </div>
 
       <TimelinePlanView teamId={team.id} readOnly={false} />
