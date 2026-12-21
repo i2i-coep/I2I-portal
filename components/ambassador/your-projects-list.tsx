@@ -30,7 +30,7 @@ function PitchDeckLink({ path }: { path: string }) {
     setOpening(true);
     try {
       const supabase = createClient();
-      const { data, error } = await supabase.storage.from("phase1-uploads").createSignedUrl(path, 7200); // 2 hours
+      const { data, error } = await supabase.storage.from("phase2-uploads").createSignedUrl(path, 7200); // 2 hours
       if (error || !data?.signedUrl) throw error ?? new Error("No URL");
       window.open(data.signedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
@@ -92,10 +92,7 @@ function ProjectDetailModal({ project, onClose }: { project: Project; onClose: (
           <Field label="College" value={project.college_name} />
           <Field label="City" value={project.city} />
           <Field label="State" value={project.state} />
-          <Field
-            label="Your score"
-            value={project.score != null ? `${project.score}/10` : "Not scored yet"}
-          />
+          {project.score != null && <Field label="Your score" value={`${project.score}/10`} />}
         </div>
 
         <div className="mt-4 space-y-3">
@@ -134,7 +131,7 @@ export function YourProjectsList({ projects }: { projects: Project[] }) {
   if (projects.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-line bg-surface px-5 py-8 text-center text-sm text-muted">
-        No projects delegated to you yet.
+        No projects allotted to you yet.
       </p>
     );
   }
@@ -160,7 +157,7 @@ export function YourProjectsList({ projects }: { projects: Project[] }) {
               <p className="text-sm text-ink">{p.project_name}</p>
               <p className="text-xs text-muted">{p.college_name}</p>
             </div>
-            <span className="shrink-0 text-xs text-muted">{p.score != null ? `${p.score}/10` : "Not scored"}</span>
+            {p.score != null && <span className="shrink-0 text-xs text-muted">{p.score}/10</span>}
           </button>
         ))}
       </div>
