@@ -49,7 +49,7 @@ function NavLinks({
           <Image src="/logos/i2i.png" alt="I2I" width={538} height={379} priority className="h-7 w-auto shrink-0" />
           <span className="font-display text-sm font-semibold text-ink">Ambassador Portal</span>
         </div>
-        <NotificationBell />
+        <NotificationBell role={isChiefAmbassador ? "chief_ambassador" : "ambassador"} />
       </div>
 
       <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted">
@@ -206,7 +206,7 @@ export function AmbassadorSidebar({
           <span className="font-display text-sm font-semibold text-ink">Ambassador Portal</span>
         </div>
         <div className="flex items-center gap-2">
-          <NotificationBell />
+          <NotificationBell role={role === "chief_ambassador" ? "chief_ambassador" : "ambassador"} />
           <button
             onClick={() => setOpen(true)}
             aria-label="Open menu"

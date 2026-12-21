@@ -7,6 +7,7 @@ import { AmbassadorScoreModal } from "@/components/mentorship/ambassador-score-m
 import { MEETING_TYPES, WEEK_THEMES } from "@/lib/mentorship/meeting-criteria";
 import { getAmbassadorCriteriaForMeetingType } from "@/lib/mentorship/ambassador-criteria";
 import { formatWeekRange, getCurrentWeekNumber } from "@/lib/mentorship/week-dates";
+import { useInitialTeamId } from "@/lib/hooks/use-initial-team-id";
 import type { AmbassadorTeam } from "@/lib/ambassador/teams";
 
 type Proposal = {
@@ -271,7 +272,8 @@ export function AmbassadorMeetsByWeek({
   teams: AmbassadorTeam[];
   mentorshipStartsAt: string | null;
 }) {
-  const [selectedTeamId, setSelectedTeamId] = useState(teams[0]?.id ?? null);
+  const initialTeamId = useInitialTeamId(teams);
+  const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loading, setLoading] = useState(true);

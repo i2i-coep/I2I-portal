@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { MeetingScoreModal } from "@/components/mentorship/meeting-score-modal";
 import { MEETING_TYPES, WEEK_THEMES, getCriteriaForMeetingType } from "@/lib/mentorship/meeting-criteria";
 import { formatWeekRange, getCurrentWeekNumber } from "@/lib/mentorship/week-dates";
+import { useInitialTeamId } from "@/lib/hooks/use-initial-team-id";
 import type { MentorTeam } from "@/lib/mentor/teams";
 
 type Meeting = {
@@ -160,7 +161,8 @@ export function MentorMeetsByWeek({
   teams: MentorTeam[];
   mentorshipStartsAt: string | null;
 }) {
-  const [selectedTeamId, setSelectedTeamId] = useState(teams[0]?.id ?? null);
+  const initialTeamId = useInitialTeamId(teams);
+  const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
 

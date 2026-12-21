@@ -37,7 +37,7 @@ function NavLinks({
           <Image src="/logos/i2i.png" alt="I2I" width={538} height={379} priority className="h-7 w-auto shrink-0" />
           <span className="font-display text-sm font-semibold text-ink">Mentor Portal</span>
         </div>
-        <NotificationBell />
+        <NotificationBell role="mentor" />
       </div>
 
       <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted">
@@ -103,7 +103,7 @@ export function MentorSidebar({ name }: { name: string }) {
           <span className="font-display text-sm font-semibold text-ink">Mentor Portal</span>
         </div>
         <div className="flex items-center gap-2">
-          <NotificationBell />
+          <NotificationBell role="mentor" />
           <button
             onClick={() => setOpen(true)}
             aria-label="Open menu"

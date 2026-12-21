@@ -37,7 +37,11 @@ export default async function ChiefAmbassadorDashboard() {
     ? await supabase.from("message_reads").select("message_id").eq("reader_auth_id", user.id).in("message_id", msgIds)
     : { data: [] };
   const readIds = new Set((myReads ?? []).map((r) => r.message_id));
-  const unreadCount = msgIds.filter((id) => !readIds.has(id)).length;
+  const unreadMessageIds = new Set(msgIds.filter((id) => !readIds.has(id)));
+  const unreadCount = unreadMessageIds.size;
+  const teamsWithUnread = teams.filter((t) =>
+    (unreadMsgs ?? []).some((m) => m.team_id === t.id && unreadMessageIds.has(m.id))
+  );
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -55,8 +59,8 @@ export default async function ChiefAmbassadorDashboard() {
 
       <div className="mt-6 rounded-2xl border border-line bg-surface p-5">
         <h3 className="font-display text-sm font-semibold text-ink">Needs Attention</h3>
-        {missingMentor.length === 0 && missingAmbassador.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">Every team has both a mentor and an ambassador.</p>
+        {missingMentor.length === 0 && missingAmbassador.length === 0 && teamsWithUnread.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">Every team has both a mentor and an ambassador, and no unread messages.</p>
         ) : (
           <ul className="mt-3 space-y-1.5 text-sm">
             {missingMentor.map((t) => (
@@ -70,6 +74,13 @@ export default async function ChiefAmbassadorDashboard() {
               <li key={`a-${t.id}`}>
                 <Link href={`/portal/ambassador/oversight/teams/${t.id}`} className="text-ink hover:text-marigold">
                   {t.project_code ?? "Pending"} — {t.team_name} has no ambassador yet
+                </Link>
+              </li>
+            ))}
+            {teamsWithUnread.map((t) => (
+              <li key={`u-${t.id}`}>
+                <Link href={`/portal/ambassador/oversight/teams/${t.id}/chat`} className="text-ink hover:text-marigold">
+                  {t.project_code ?? "Pending"} — {t.team_name} has unread messages
                 </Link>
               </li>
             ))}
