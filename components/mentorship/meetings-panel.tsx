@@ -69,29 +69,62 @@ export function MeetingsPanel({
 
   const load = useCallback(async () => {
     const supabase = createClient();
+    // Participants must never receive mentor/ambassador scores over the
+    // wire, even though the UI below already hides the badges for them --
+    // so they go through a column-restricted RPC instead of the full table
+    // (see database/53_restrict_participant_meeting_scores.sql).
+    const meetingsQuery =
+      role === "participant"
+        ? supabase.rpc("get_team_meetings_participant_safe", { p_team_id: teamId })
+        : supabase
+            .from("meetings")
+            .select(
+              "id, meeting_type, meeting_date, meeting_time, meet_link, mentor_confirmed, mentor_score, ambassador_score, members_present, minutes_notes, status, score_criterion_1, score_criterion_2, score_criterion_3, score_criterion_4, score_criterion_5, ambassador_score_criterion_1, ambassador_score_criterion_2, ambassador_score_criterion_3, ambassador_score_criterion_4, ambassador_score_criterion_5"
+            )
+            .eq("team_id", teamId)
+            .order("meeting_date", { ascending: false });
+
     const [{ data: p }, { data: m }, { data: phase3Settings }] = await Promise.all([
       supabase
         .from("meeting_proposals")
         .select("id, proposed_date, proposed_time, status, proposed_by")
         .eq("team_id", teamId)
         .order("created_at", { ascending: false }),
-      supabase
-        .from("meetings")
-        .select(
-          "id, meeting_type, meeting_date, meeting_time, meet_link, mentor_confirmed, mentor_score, ambassador_score, members_present, minutes_notes, status, score_criterion_1, score_criterion_2, score_criterion_3, score_criterion_4, score_criterion_5, ambassador_score_criterion_1, ambassador_score_criterion_2, ambassador_score_criterion_3, ambassador_score_criterion_4, ambassador_score_criterion_5"
-        )
-        .eq("team_id", teamId)
-        .order("meeting_date", { ascending: false }),
+      meetingsQuery,
       // phase_number 3 is internally "Phase 3.1 – Mentorship" — the
       // Secretary sets its Scheduled open date from the Phase Engine, which
       // anchors the Week 1-8 date ranges / "current week" banner below.
       supabase.from("phase_settings").select("opens_at").eq("phase_number", 3).maybeSingle(),
     ]);
     setProposals(p ?? []);
-    setMeetings(m ?? []);
+    setMeetings(
+      ((m ?? []) as Record<string, unknown>[]).map((row) => ({
+        id: row.id as string,
+        meeting_type: row.meeting_type as string,
+        meeting_date: row.meeting_date as string,
+        meeting_time: (row.meeting_time as string | null) ?? null,
+        meet_link: (row.meet_link as string | null) ?? null,
+        mentor_confirmed: Boolean(row.mentor_confirmed),
+        mentor_score: (row.mentor_score as number | null) ?? null,
+        ambassador_score: (row.ambassador_score as number | null) ?? null,
+        members_present: (row.members_present as number | null) ?? null,
+        minutes_notes: (row.minutes_notes as string | null) ?? null,
+        status: (row.status as Meeting["status"]) ?? "awaiting_grading",
+        score_criterion_1: (row.score_criterion_1 as number | null) ?? null,
+        score_criterion_2: (row.score_criterion_2 as number | null) ?? null,
+        score_criterion_3: (row.score_criterion_3 as number | null) ?? null,
+        score_criterion_4: (row.score_criterion_4 as number | null) ?? null,
+        score_criterion_5: (row.score_criterion_5 as number | null) ?? null,
+        ambassador_score_criterion_1: (row.ambassador_score_criterion_1 as number | null) ?? null,
+        ambassador_score_criterion_2: (row.ambassador_score_criterion_2 as number | null) ?? null,
+        ambassador_score_criterion_3: (row.ambassador_score_criterion_3 as number | null) ?? null,
+        ambassador_score_criterion_4: (row.ambassador_score_criterion_4 as number | null) ?? null,
+        ambassador_score_criterion_5: (row.ambassador_score_criterion_5 as number | null) ?? null,
+      }))
+    );
     setMentorshipStartsAt(phase3Settings?.opens_at ?? null);
     setLoading(false);
-  }, [teamId]);
+  }, [teamId, role]);
 
   useEffect(() => {
     load();
