@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageShell } from "@/components/page-shell";
 import { AmbassadorSidebar } from "@/components/ambassador-sidebar";
 import { getChiefAmbassadorTeams } from "@/lib/chief-ambassador/teams";
+import { PushNotificationPrompt } from "@/components/push-notification-prompt";
 
 export default async function AmbassadorLayout({
   children,
@@ -65,6 +66,7 @@ export default async function AmbassadorLayout({
         chiefAmbassadorTeams={chiefAmbassadorTeams}
       />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-8">{children}</main>
+      <PushNotificationPrompt />
     </PageShell>
   );
 }

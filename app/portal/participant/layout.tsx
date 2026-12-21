@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PageShell } from "@/components/page-shell";
 import { ParticipantSidebar } from "@/components/participant-sidebar";
+import { PushNotificationPrompt } from "@/components/push-notification-prompt";
 
 export default async function ParticipantLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -46,6 +47,7 @@ export default async function ParticipantLayout({ children }: { children: React.
         name={team.leader_name}
       />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-8">{children}</main>
+      <PushNotificationPrompt />
     </PageShell>
   );
 }
