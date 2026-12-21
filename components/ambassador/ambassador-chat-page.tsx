@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { TeamChat } from "@/components/chat/team-chat";
+import { useInitialTeamId } from "@/lib/hooks/use-initial-team-id";
 import type { AmbassadorTeam } from "@/lib/ambassador/teams";
 
 export function AmbassadorChatPage({
@@ -13,7 +14,8 @@ export function AmbassadorChatPage({
   currentUserId: string;
   currentUserName: string;
 }) {
-  const [selectedTeamId, setSelectedTeamId] = useState(teams[0]?.id ?? null);
+  const initialTeamId = useInitialTeamId(teams);
+  const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId);
 
   if (teams.length === 0) {
     return (
