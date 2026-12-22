@@ -19,11 +19,14 @@ export async function GET() {
 
     const admin = createAdminClient();
 
-    const [{ data: fundedRaw }, { data: mentors }, { data: ambassadors }] = await Promise.all([
+    // Deliberately NOT gated on Phase 2 funding_status (approved/partial) —
+    // the Secretary can map a mentor/ambassador ahead of the funding
+    // decision, same as the Assignment panel / auto-match endpoints.
+    const [{ data: eligibleTeamsRaw }, { data: mentors }, { data: ambassadors }] = await Promise.all([
       admin
-        .from("phase2_applications")
-        .select("team_id, funding_status, teams(id, project_code, project_name, college_name, sector_id)")
-        .in("funding_status", ["approved", "partial"]),
+        .from("teams")
+        .select("id, project_code, project_name, college_name, sector_id")
+        .in("status", ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"]),
       admin.from("staff_profiles").select("full_name, email").eq("role", "mentor").eq("is_active", true).order("full_name"),
       admin.from("staff_profiles").select("full_name, email").eq("role", "ambassador").eq("is_active", true).order("full_name"),
     ]);
@@ -31,9 +34,7 @@ export async function GET() {
     const { data: sectors } = await admin.from("sectors").select("id, display_name");
     const sectorById = new Map((sectors ?? []).map((s) => [s.id, s.display_name]));
 
-    const funded = (fundedRaw ?? [])
-      .map((f) => f.teams as unknown as { id: string; project_code: string | null; project_name: string; college_name: string; sector_id: string } | null)
-      .filter((t): t is { id: string; project_code: string | null; project_name: string; college_name: string; sector_id: string } => !!t);
+    const funded = eligibleTeamsRaw ?? [];
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "I2I Portal";
