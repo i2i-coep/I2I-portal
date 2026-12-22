@@ -12,12 +12,15 @@ import { TeamScoringRecords } from "@/components/mentorship/team-scoring-records
 export default async function Phase3Page() {
   const supabase = await createClient();
 
-  // Teams whose funding was approved/partial but don't yet have BOTH a
-  // mentor and an ambassador assigned.
-  const { data: fundedTeams } = await supabase
-    .from("phase2_applications")
-    .select("team_id, funding_status, teams(id, project_code, team_name, status)")
-    .in("funding_status", ["approved", "partial"]);
+  // Teams shortlisted into Phase 3.0+ that don't yet have BOTH a mentor and
+  // an ambassador assigned. Deliberately NOT gated on Phase 2
+  // funding_status (approved/partial) — the Secretary can assign mentor/
+  // ambassador/chief ambassador ahead of the funding decision, same as
+  // participants can now see Phase 3.1 before funding is decided.
+  const { data: eligibleTeams } = await supabase
+    .from("teams")
+    .select("id, project_code, team_name")
+    .in("status", ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"]);
 
   const { data: assignments } = await supabase
     .from("project_assignments")
@@ -30,10 +33,7 @@ export default async function Phase3Page() {
   // the two panels.
   const assignedTeamIds = new Set((assignments ?? []).map((a) => a.team_id));
 
-  const unassignedTeams = (fundedTeams ?? [])
-    .map((f) => f.teams as unknown as { id: string; project_code: string | null; team_name: string } | null)
-    .filter((t): t is { id: string; project_code: string | null; team_name: string } => !!t)
-    .filter((t) => !assignedTeamIds.has(t.id));
+  const unassignedTeams = (eligibleTeams ?? []).filter((t) => !assignedTeamIds.has(t.id));
 
   // Every team that has at least one role (mentor/ambassador/chief
   // ambassador) already assigned, so the Secretary can fill in a gap,
