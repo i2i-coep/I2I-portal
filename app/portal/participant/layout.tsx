@@ -39,7 +39,7 @@ export default async function ParticipantLayout({ children }: { children: React.
     .maybeSingle();
 
   return (
-    <PageShell particles={false} theme="v0" scene3d className="flex min-h-screen flex-col sm:flex-row">
+    <PageShell particles={false} theme="v0" className="flex min-h-screen flex-col sm:flex-row">
       <ParticipantSidebar
         status={team.status}
         phase3Open={phase3Settings?.is_open ?? false}

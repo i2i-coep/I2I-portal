@@ -57,7 +57,7 @@ export default async function AmbassadorLayout({
       : [];
 
   return (
-    <PageShell particles={false} theme="v0" scene3d className="flex min-h-screen flex-col sm:flex-row">
+    <PageShell particles={false} theme="v0" className="flex min-h-screen flex-col sm:flex-row">
       <AmbassadorSidebar
         name={staff.full_name}
         roleLabel={staff.head_title || staff.role.replace("_", " ")}
