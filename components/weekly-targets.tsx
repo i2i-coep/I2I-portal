@@ -4,12 +4,13 @@ import { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { X, Check, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { WEEKLY_TARGET_WEEKS } from "@/lib/constants";
+import { getWeekRange, getCurrentWeekNumber, formatWeekRange } from "@/lib/mentorship/week-dates";
 
 const DAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
+const TOTAL_WEEKS = 8;
 
-function datesForWeek(startISO: string): { day: number; label: string }[] {
-  const start = new Date(startISO + "T00:00:00Z");
+function datesForWeek(mentorshipStartsAt: string, weekNumber: number): { day: number; label: string }[] {
+  const { start } = getWeekRange(mentorshipStartsAt, weekNumber);
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(start);
     d.setUTCDate(d.getUTCDate() + i);
@@ -17,31 +18,26 @@ function datesForWeek(startISO: string): { day: number; label: string }[] {
   });
 }
 
-function formatRange(startISO: string, endISO: string): string {
-  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", timeZone: "UTC" };
-  const start = new Date(startISO + "T00:00:00Z").toLocaleDateString("en-US", opts);
-  const end = new Date(endISO + "T00:00:00Z").toLocaleDateString("en-US", opts);
-  return `${start} – ${end}`;
-}
-
-function currentWeekNumber(): number | null {
-  const today = new Date().toISOString().slice(0, 10);
-  return WEEKLY_TARGET_WEEKS.find((w) => today >= w.start && today <= w.end)?.week ?? null;
-}
-
 export function WeeklyTargets({
   teamId,
   readOnly,
   locked,
+  mentorshipStartsAt,
 }: {
   teamId: string;
   readOnly: boolean;
   locked?: boolean;
+  // phase_settings.opens_at for phase_number 3 ("Phase 3.1 – Mentorship"),
+  // set by the Secretary from the Phase Engine — anchors Week 1-8, same
+  // source components/ambassador/meets-by-week.tsx and
+  // components/mentor/meets-by-week.tsx already use. null until the
+  // Secretary sets it, in which case dates are simply left blank below.
+  mentorshipStartsAt: string | null;
 }) {
   const [targets, setTargets] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [openWeek, setOpenWeek] = useState<number | null>(null);
-  const nowWeek = currentWeekNumber();
+  const nowWeek = getCurrentWeekNumber(mentorshipStartsAt);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,43 +76,44 @@ export function WeeklyTargets({
       .upsert({ team_id: teamId, week_number: week, target_text: text }, { onConflict: "team_id,week_number" });
   }
 
-  const active = WEEKLY_TARGET_WEEKS.find((w) => w.week === openWeek);
+  const weeks = Array.from({ length: TOTAL_WEEKS }, (_, i) => i + 1);
 
   return (
     <div className="rounded-2xl border border-line bg-surface p-6">
       <h3 className="font-display text-base font-semibold text-ink">Weekly Development Targets</h3>
       <p className="text-xs text-muted">
-        {readOnly
+        {!mentorshipStartsAt
+          ? "Calendar dates and the current-week marker will appear once the Secretary sets Phase 3.1's start date in the Phase Engine."
+          : readOnly
           ? "The team's stated plan for each week, alongside the calendar dates it covers."
-          : "8 weeks, December through January. Click a week to open it and fill in your plan — the dates are shown for reference only."}
+          : "8 weeks. Click a week to open it and fill in your plan — the dates are shown for reference only."}
       </p>
       <div className="mt-4 flex flex-col gap-2">
         {loading ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : (
-          WEEKLY_TARGET_WEEKS.map((w) => (
+          weeks.map((week) => (
             <WeekRow
-              key={w.week}
-              week={w.week}
-              start={w.start}
-              end={w.end}
-              isCurrent={w.week === nowWeek}
-              text={targets[w.week] ?? ""}
-              onOpen={() => setOpenWeek(w.week)}
+              key={week}
+              week={week}
+              dateRange={mentorshipStartsAt ? formatWeekRange(mentorshipStartsAt, week) : null}
+              isCurrent={week === nowWeek}
+              text={targets[week] ?? ""}
+              onOpen={() => setOpenWeek(week)}
             />
           ))
         )}
       </div>
 
-      {active && (
+      {openWeek !== null && (
         <WeekModal
-          week={active.week}
-          start={active.start}
-          end={active.end}
-          isCurrent={active.week === nowWeek}
-          text={targets[active.week] ?? ""}
+          week={openWeek}
+          dateRange={mentorshipStartsAt ? formatWeekRange(mentorshipStartsAt, openWeek) : null}
+          days={mentorshipStartsAt ? datesForWeek(mentorshipStartsAt, openWeek) : null}
+          isCurrent={openWeek === nowWeek}
+          text={targets[openWeek] ?? ""}
           readOnly={readOnly || !!locked}
-          onSave={(text) => save(active.week, text)}
+          onSave={(text) => save(openWeek, text)}
           onClose={() => setOpenWeek(null)}
         />
       )}
@@ -126,15 +123,13 @@ export function WeeklyTargets({
 
 function WeekRow({
   week,
-  start,
-  end,
+  dateRange,
   isCurrent,
   text,
   onOpen,
 }: {
   week: number;
-  start: string;
-  end: string;
+  dateRange: string | null;
   isCurrent: boolean;
   text: string;
   onOpen: () => void;
@@ -149,7 +144,7 @@ function WeekRow({
     >
       <div className="flex shrink-0 flex-col">
         <span className="text-sm font-semibold text-ink">Week {week}</span>
-        <span className="text-xs text-muted">{formatRange(start, end)}</span>
+        {dateRange && <span className="text-xs text-muted">{dateRange}</span>}
       </div>
       {isCurrent && (
         <span className="shrink-0 rounded-full bg-marigold px-2 py-0.5 text-[10px] font-semibold uppercase text-ink">
@@ -166,8 +161,8 @@ function WeekRow({
 
 function WeekModal({
   week,
-  start,
-  end,
+  dateRange,
+  days,
   isCurrent,
   text,
   readOnly,
@@ -175,8 +170,8 @@ function WeekModal({
   onClose,
 }: {
   week: number;
-  start: string;
-  end: string;
+  dateRange: string | null;
+  days: { day: number; label: string }[] | null;
   isCurrent: boolean;
   text: string;
   readOnly: boolean;
@@ -185,7 +180,6 @@ function WeekModal({
 }) {
   const [value, setValue] = useState(text);
   const [justSaved, setJustSaved] = useState(false);
-  const days = datesForWeek(start);
   const dirty = value !== text;
 
   function handleSave() {
@@ -211,7 +205,7 @@ function WeekModal({
           <div className="flex items-center gap-3">
             <div>
               <h3 className="font-display text-lg font-bold text-ink">Week {week}</h3>
-              <p className="text-xs text-muted">{formatRange(start, end)}</p>
+              {dateRange && <p className="text-xs text-muted">{dateRange}</p>}
             </div>
             {isCurrent && (
               <span className="rounded-full bg-marigold px-2.5 py-1 text-[10px] font-semibold uppercase text-ink">
@@ -230,17 +224,19 @@ function WeekModal({
         </div>
 
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
-          <div className="flex gap-2">
-            {days.map((d, i) => (
-              <div
-                key={i}
-                className="flex flex-1 flex-col items-center rounded-lg border border-line bg-paper py-2.5 text-xs text-muted"
-              >
-                <span>{d.label}</span>
-                <span className="mt-0.5 font-medium text-ink-light">{d.day}</span>
-              </div>
-            ))}
-          </div>
+          {days && (
+            <div className="flex gap-2">
+              {days.map((d, i) => (
+                <div
+                  key={i}
+                  className="flex flex-1 flex-col items-center rounded-lg border border-line bg-paper py-2.5 text-xs text-muted"
+                >
+                  <span>{d.label}</span>
+                  <span className="mt-0.5 font-medium text-ink-light">{d.day}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {readOnly ? (
             <p className="flex-1 whitespace-pre-wrap text-sm leading-relaxed text-ink">
