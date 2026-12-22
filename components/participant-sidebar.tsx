@@ -48,7 +48,7 @@ function buildPhases(status: string): { top: PhaseRow[]; sub30: PhaseRow; sub31:
     n: "3.1",
     label: "Mentorship",
     done: ["funded", "completed"].includes(status),
-    active: status === "shortlisted_phase3",
+    active: ["shortlisted_phase2", "shortlisted_phase3"].includes(status),
   };
   const top: PhaseRow[] = [
     { n: "1", label: "Phase 1 - Registration", done: true, active: false },
@@ -110,8 +110,14 @@ function GatesTracker({
   onNavigate?: () => void;
 }) {
   const { top, sub30, sub31, top3 } = buildPhases(status);
+  // Deliberately includes shortlisted_phase2 too — that status covers every
+  // one of the 140 shortlisted teams until a mentor+ambassador get assigned
+  // or funding is decided, neither of which should gate Mentorship access.
+  const inMentorshipCohort = ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"].includes(status);
+  // Phase 4 (Valedictory) stays stricter — it should only unlock once
+  // funding/mentorship has actually concluded, not just for being shortlisted.
   const inPhase3Plus = ["shortlisted_phase3", "funded", "completed"].includes(status);
-  const phase3Unlocked = inPhase3Plus && phase3Open;
+  const phase3Unlocked = inMentorshipCohort && phase3Open;
   const phase4Unlocked = inPhase3Plus && phase4Open;
 
   return (
