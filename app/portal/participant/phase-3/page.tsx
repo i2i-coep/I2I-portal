@@ -8,13 +8,18 @@ export default async function ParticipantPhase3Dashboard() {
   const team = await getMyTeam(supabase);
   if (!team) return null;
 
-  const [{ data: assignRaw }, { data: p2 }, { data: teamRow }] = await Promise.all([
+  const [{ data: assignRaw }, { data: p2 }, { data: teamRow }, { data: mentorshipPhase }] = await Promise.all([
     supabase
       .from("project_assignments")
       .select("assignment_role, staff_profiles(full_name)")
       .eq("team_id", team.id),
     supabase.from("phase2_applications").select("funding_status").eq("team_id", team.id).maybeSingle(),
     supabase.from("teams").select("timeline_locked").eq("id", team.id).single(),
+    // Anchors the Week 1-8 date ranges — set by the Secretary from
+    // Secretary → Phase Engine → "Phase 3.1 – Mentorship" → Scheduled open.
+    // Same source components/ambassador/meets-by-week.tsx and
+    // components/mentor/meets-by-week.tsx already use.
+    supabase.from("phase_settings").select("opens_at").eq("phase_number", 3).maybeSingle(),
   ]);
 
   const toStaffName = (role: string) => {
@@ -65,7 +70,12 @@ export default async function ParticipantPhase3Dashboard() {
         </div>
       </div>
 
-      <WeeklyTargets teamId={team.id} readOnly={false} locked={teamRow?.timeline_locked ?? false} />
+      <WeeklyTargets
+        teamId={team.id}
+        readOnly={false}
+        locked={teamRow?.timeline_locked ?? false}
+        mentorshipStartsAt={mentorshipPhase?.opens_at ?? null}
+      />
     </div>
   );
 }
