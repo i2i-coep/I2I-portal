@@ -3,9 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Team = { id: string; project_code: string | null; team_name: string };
-type ChiefAmbassador = { id: string; full_name: string; current_projects: number };
+type ChiefAmbassador = { id: string; full_name: string; current_projects: number; cap: number };
 
-const CAP = 30;
+const DEFAULT_CAP = 30;
 
 // Chief Ambassador oversees every team in Phase 3.0+ regardless of its
 // mentor/ambassador status or funding decision — no sector or preference
@@ -32,7 +32,7 @@ export async function POST() {
         .select("id, project_code, team_name")
         .in("status", ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"]),
       admin.from("project_assignments").select("team_id, staff_id, assignment_role"),
-      admin.from("staff_profiles").select("id, full_name").eq("role", "chief_ambassador").eq("is_active", true),
+      admin.from("staff_profiles").select("id, full_name, project_cap").eq("role", "chief_ambassador").eq("is_active", true),
     ]);
 
     const assignedTeamIds = new Set(
@@ -54,6 +54,7 @@ export async function POST() {
       id: c.id,
       full_name: c.full_name,
       current_projects: currentCount.get(c.id) ?? 0,
+      cap: (c as unknown as { project_cap: number | null }).project_cap ?? DEFAULT_CAP,
     }));
 
     if (chiefAmbassadors.length === 0) {
@@ -64,30 +65,42 @@ export async function POST() {
       });
     }
 
+    // Inserted one row at a time (not one bulk insert) -- a single bad match
+    // (eg our in-memory capacity tracking disagreeing with the database's,
+    // such as a lower per-staff project_cap override) would otherwise roll
+    // back every other valid match in the same transaction. On a rejection
+    // we zero that chief ambassador's remaining capacity for this run and
+    // retry the same team against the next-best candidate instead of
+    // aborting.
     const matches: { team: Team; chiefAmbassador: ChiefAmbassador }[] = [];
-    const remaining = new Map(chiefAmbassadors.map((c) => [c.id, CAP - c.current_projects]));
+    const unmatchedTeams: Team[] = [];
+    const remaining = new Map(chiefAmbassadors.map((c) => [c.id, c.cap - c.current_projects]));
 
     for (const team of candidateTeams) {
-      const pick = chiefAmbassadors
-        .filter((c) => (remaining.get(c.id) ?? 0) > 0)
-        .sort((a, b) => (remaining.get(b.id) ?? 0) - (remaining.get(a.id) ?? 0))[0];
-      if (!pick) break;
-      matches.push({ team, chiefAmbassador: pick });
-      remaining.set(pick.id, (remaining.get(pick.id) ?? 0) - 1);
-    }
+      let assignedTo: ChiefAmbassador | null = null;
+      for (;;) {
+        const pick = chiefAmbassadors
+          .filter((c) => (remaining.get(c.id) ?? 0) > 0)
+          .sort((a, b) => (remaining.get(b.id) ?? 0) - (remaining.get(a.id) ?? 0))[0];
+        if (!pick) break;
 
-    if (matches.length > 0) {
-      const { error: insertErr } = await admin.from("project_assignments").insert(
-        matches.map((m) => ({ team_id: m.team.id, staff_id: m.chiefAmbassador.id, assignment_role: "chief_ambassador" }))
-      );
-      if (insertErr) {
-        console.error("Chief ambassador auto-match: insert failed:", insertErr);
-        return NextResponse.json({ error: `Matching computed but saving failed: ${insertErr.message}` }, { status: 500 });
+        const { error: insertErr } = await admin
+          .from("project_assignments")
+          .insert({ team_id: team.id, staff_id: pick.id, assignment_role: "chief_ambassador" });
+
+        if (insertErr) {
+          console.error(`Chief ambassador auto-match: ${pick.full_name} rejected for ${team.project_code}:`, insertErr.message);
+          remaining.set(pick.id, 0);
+          continue;
+        }
+
+        remaining.set(pick.id, (remaining.get(pick.id) ?? 0) - 1);
+        assignedTo = pick;
+        break;
       }
+      if (assignedTo) matches.push({ team, chiefAmbassador: assignedTo });
+      else unmatchedTeams.push(team);
     }
-
-    const matchedTeamIds = new Set(matches.map((m) => m.team.id));
-    const unmatchedTeams = candidateTeams.filter((t) => !matchedTeamIds.has(t.id));
 
     await admin.from("audit_logs").insert({
       actor_id: user.id,
