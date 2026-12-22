@@ -7,11 +7,11 @@ type ChiefAmbassador = { id: string; full_name: string; current_projects: number
 
 const CAP = 30;
 
-// Chief Ambassador oversees every funded team regardless of its
-// mentor/ambassador status — no sector or preference logic, just an even
-// round-robin spread across however many active Chief Ambassadors exist
-// this cycle (10-11, per the Secretary, but not hardcoded — it reads
-// staff_profiles directly).
+// Chief Ambassador oversees every team in Phase 3.0+ regardless of its
+// mentor/ambassador status or funding decision — no sector or preference
+// logic, just an even round-robin spread across however many active Chief
+// Ambassadors exist this cycle (10-11, per the Secretary, but not
+// hardcoded — it reads staff_profiles directly).
 export async function POST() {
   try {
     const authed = await createClient();
@@ -26,11 +26,11 @@ export async function POST() {
 
     const admin = createAdminClient();
 
-    const [{ data: fundedRaw }, { data: assignmentsRaw }, { data: chiefAmbassadorsRaw }] = await Promise.all([
+    const [{ data: eligibleTeamsRaw }, { data: assignmentsRaw }, { data: chiefAmbassadorsRaw }] = await Promise.all([
       admin
-        .from("phase2_applications")
-        .select("team_id, funding_status, teams(id, project_code, team_name)")
-        .in("funding_status", ["approved", "partial"]),
+        .from("teams")
+        .select("id, project_code, team_name")
+        .in("status", ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"]),
       admin.from("project_assignments").select("team_id, staff_id, assignment_role"),
       admin.from("staff_profiles").select("id, full_name").eq("role", "chief_ambassador").eq("is_active", true),
     ]);
@@ -44,13 +44,10 @@ export async function POST() {
       currentCount.set(a.staff_id, (currentCount.get(a.staff_id) ?? 0) + 1);
     }
 
-    const candidateTeams: Team[] = (fundedRaw ?? [])
-      .map((f) => f.teams as unknown as Team | null)
-      .filter((t): t is Team => !!t)
-      .filter((t) => !assignedTeamIds.has(t.id));
+    const candidateTeams: Team[] = (eligibleTeamsRaw ?? []).filter((t) => !assignedTeamIds.has(t.id));
 
     if (candidateTeams.length === 0) {
-      return NextResponse.json({ matched: [], unmatched: [], message: "Every funded team already has a chief ambassador." });
+      return NextResponse.json({ matched: [], unmatched: [], message: "Every eligible team already has a chief ambassador." });
     }
 
     const chiefAmbassadors: ChiefAmbassador[] = (chiefAmbassadorsRaw ?? []).map((c) => ({

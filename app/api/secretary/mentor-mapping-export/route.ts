@@ -19,12 +19,14 @@ export async function GET() {
 
     const admin = createAdminClient();
 
-    const [{ data: fundedRaw }, { data: assignmentsRaw }, { data: mentors }, { data: prefsRaw }] = await Promise.all([
+    // Deliberately NOT gated on Phase 2 funding_status (approved/partial) —
+    // the Secretary can map a mentor ahead of the funding decision, same as
+    // the Assignment panel / auto-match endpoints.
+    const [{ data: eligibleTeamsRaw }, { data: assignmentsRaw }, { data: mentors }, { data: prefsRaw }] = await Promise.all([
       admin
-        .from("phase2_applications")
-        .select("team_id, funding_status, mentor_requested, teams(id, project_code, project_name, college_name, sector_id)")
-        .in("funding_status", ["approved", "partial"])
-        .eq("mentor_requested", true),
+        .from("teams")
+        .select("id, project_code, project_name, college_name, sector_id")
+        .in("status", ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"]),
       admin.from("project_assignments").select("team_id, assignment_role"),
       admin.from("staff_profiles").select("id, full_name, email").eq("role", "mentor").eq("is_active", true),
       admin.from("mentor_sector_preferences").select("staff_id, priority, sectors(prefix)").order("priority", { ascending: true }),
@@ -33,13 +35,18 @@ export async function GET() {
     const { data: sectors } = await admin.from("sectors").select("id, display_name");
     const sectorById = new Map((sectors ?? []).map((s) => [s.id, s.display_name]));
 
+    const eligibleTeamIds = (eligibleTeamsRaw ?? []).map((t) => t.id);
+    const { data: mentorRequestedRaw } = eligibleTeamIds.length
+      ? await admin.from("phase2_applications").select("team_id, mentor_requested").in("team_id", eligibleTeamIds)
+      : { data: [] };
+    const mentorRequestedByTeam = new Map((mentorRequestedRaw ?? []).map((r) => [r.team_id, r.mentor_requested]));
+
     const mentoredTeamIds = new Set(
       (assignmentsRaw ?? []).filter((a) => a.assignment_role === "mentor").map((a) => a.team_id)
     );
 
-    const needsMentor = (fundedRaw ?? [])
-      .map((f) => f.teams as unknown as { id: string; project_code: string | null; project_name: string; college_name: string; sector_id: string } | null)
-      .filter((t): t is { id: string; project_code: string | null; project_name: string; college_name: string; sector_id: string } => !!t)
+    const needsMentor = (eligibleTeamsRaw ?? [])
+      .filter((t) => mentorRequestedByTeam.get(t.id) === true)
       .filter((t) => !mentoredTeamIds.has(t.id));
 
     const workbook = new ExcelJS.Workbook();

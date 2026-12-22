@@ -9,11 +9,11 @@ const CAP = 2;
 
 // Unlike the mentor mapping (which needs a human's domain-fit judgment, so
 // it's spreadsheet-driven only), there's no such per-team preference signal
-// for ambassadors — every funded team needs exactly one, regardless of
-// whether it also wants a mentor, so a simple round-robin fill (least-loaded
-// ambassador first) is enough. Manual per-team assignment/reassignment from
-// the panels above still covers any specific pairing the Secretary wants to
-// make by hand.
+// for ambassadors — every team in Phase 3.0+ needs exactly one, regardless
+// of whether it also wants a mentor or has a funding decision yet, so a
+// simple round-robin fill (least-loaded ambassador first) is enough. Manual
+// per-team assignment/reassignment from the panels above still covers any
+// specific pairing the Secretary wants to make by hand.
 export async function POST() {
   try {
     const authed = await createClient();
@@ -28,11 +28,11 @@ export async function POST() {
 
     const admin = createAdminClient();
 
-    const [{ data: fundedRaw }, { data: assignmentsRaw }, { data: ambassadorsRaw }] = await Promise.all([
+    const [{ data: eligibleTeamsRaw }, { data: assignmentsRaw }, { data: ambassadorsRaw }] = await Promise.all([
       admin
-        .from("phase2_applications")
-        .select("team_id, funding_status, teams(id, project_code, team_name)")
-        .in("funding_status", ["approved", "partial"]),
+        .from("teams")
+        .select("id, project_code, team_name")
+        .in("status", ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"]),
       admin.from("project_assignments").select("team_id, staff_id, assignment_role"),
       admin.from("staff_profiles").select("id, full_name").eq("role", "ambassador").eq("is_active", true),
     ]);
@@ -46,13 +46,10 @@ export async function POST() {
       currentCount.set(a.staff_id, (currentCount.get(a.staff_id) ?? 0) + 1);
     }
 
-    const candidateTeams: Team[] = (fundedRaw ?? [])
-      .map((f) => f.teams as unknown as Team | null)
-      .filter((t): t is Team => !!t)
-      .filter((t) => !ambassadoredTeamIds.has(t.id));
+    const candidateTeams: Team[] = (eligibleTeamsRaw ?? []).filter((t) => !ambassadoredTeamIds.has(t.id));
 
     if (candidateTeams.length === 0) {
-      return NextResponse.json({ matched: [], unmatched: [], message: "Every funded team already has an ambassador." });
+      return NextResponse.json({ matched: [], unmatched: [], message: "Every eligible team already has an ambassador." });
     }
 
     const ambassadors: Ambassador[] = (ambassadorsRaw ?? []).map((a) => ({
