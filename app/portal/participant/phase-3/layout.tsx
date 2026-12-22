@@ -3,9 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getMyTeam } from "@/lib/participant/team";
 
 // Blocks /portal/participant/phase-3/* for two independent reasons:
-// 1. This team's own status hasn't reached shortlisted_phase3/funded/
-//    completed yet — redirect to the dashboard, which shows whatever
-//    phase actually applies to them right now.
+// 1. This team's own status hasn't reached Phase 3 at all (still stuck at
+//    registered/under_review/rejected/withdrawn) — redirect to the
+//    dashboard, which shows whatever phase actually applies to them right
+//    now. Deliberately NOT gated on shortlisted_phase3/funded, which only
+//    auto-advance once a mentor+ambassador are assigned or funding is
+//    decided — every shortlisted_phase2 team (the full 140) should see
+//    Mentorship as soon as it opens, independent of either of those.
 // 2. The Secretary hasn't opened Phase 3.1 (phase_number 3) from the Phase
 //    Engine yet, even for a team that already qualifies — show a waiting
 //    message instead, same as the Ambassador/Mentor side of this gate.
@@ -14,7 +18,7 @@ export default async function ParticipantPhase3Layout({ children }: { children: 
   const team = await getMyTeam(supabase);
   if (!team) redirect("/dashboard");
 
-  const inPhase3Plus = ["shortlisted_phase3", "funded", "completed"].includes(team.status);
+  const inPhase3Plus = ["shortlisted_phase2", "shortlisted_phase3", "funded", "completed"].includes(team.status);
   if (!inPhase3Plus) redirect("/portal/participant");
 
   const { data: phase3Settings } = await supabase
