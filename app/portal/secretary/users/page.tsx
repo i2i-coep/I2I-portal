@@ -11,7 +11,7 @@ export default async function UsersAccessPage() {
 
   const { data: staff } = await supabase
     .from("staff_profiles")
-    .select("id, full_name, email, role, head_title, is_active")
+    .select("id, full_name, email, role, head_title, phone, is_active")
     .order("created_at", { ascending: false });
 
   return (

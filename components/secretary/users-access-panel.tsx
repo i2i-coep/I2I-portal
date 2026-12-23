@@ -8,6 +8,7 @@ type Staff = {
   email: string;
   role: string;
   head_title: string | null;
+  phone: string | null;
   is_active: boolean;
 };
 
@@ -39,6 +40,7 @@ export function UsersAccessPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editRole, setEditRole] = useState("ambassador");
   const [editHeadTitle, setEditHeadTitle] = useState("");
+  const [editPhone, setEditPhone] = useState("");
   const [rowSavingId, setRowSavingId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -48,6 +50,7 @@ export function UsersAccessPanel({
     setEditingId(s.id);
     setEditRole(s.role);
     setEditHeadTitle(s.head_title || "");
+    setEditPhone(s.phone || "");
     setRowError(null);
   }
 
@@ -58,13 +61,13 @@ export function UsersAccessPanel({
       const res = await fetch("/api/staff/update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ staff_id: staffId, role: editRole, head_title: editHeadTitle }),
+        body: JSON.stringify({ staff_id: staffId, role: editRole, head_title: editHeadTitle, phone: editPhone }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Update failed");
       setStaff((prev) =>
         prev.map((s) =>
-          s.id === staffId ? { ...s, role: editRole, head_title: editHeadTitle || null } : s
+          s.id === staffId ? { ...s, role: editRole, head_title: editHeadTitle || null, phone: editPhone || null } : s
         )
       );
       setEditingId(null);
@@ -131,7 +134,7 @@ export function UsersAccessPanel({
       if (!res.ok) throw new Error(json.error || "Invite failed");
       setStaff((prev) => [
         ...prev,
-        { id: crypto.randomUUID(), full_name: name, email, role, head_title: headTitle || null, is_active: true },
+        { id: crypto.randomUUID(), full_name: name, email, role, head_title: headTitle || null, phone: null, is_active: true },
       ]);
       setSuccess(`Invited ${name} — they'll get an email to set their password.`);
       setName("");
@@ -235,6 +238,7 @@ export function UsersAccessPanel({
             <tr>
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Email</th>
+              <th className="px-4 py-3 font-medium">Phone</th>
               <th className="px-4 py-3 font-medium">Role</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Actions</th>
@@ -243,7 +247,7 @@ export function UsersAccessPanel({
           <tbody>
             {staff.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-muted">
+                <td colSpan={6} className="px-4 py-10 text-center text-muted">
                   No staff accounts yet.
                 </td>
               </tr>
@@ -252,6 +256,20 @@ export function UsersAccessPanel({
                 <tr key={s.id} className="border-b border-line last:border-0 align-top">
                   <td className="px-4 py-3 text-ink">{s.full_name}</td>
                   <td className="px-4 py-3 text-muted">{s.email}</td>
+                  <td className="px-4 py-3 text-ink-light">
+                    {editingId === s.id ? (
+                      <input
+                        value={editPhone}
+                        onChange={(e) => setEditPhone(e.target.value)}
+                        placeholder="Phone number"
+                        className="w-32 rounded-lg border border-line bg-paper px-2 py-1.5 text-xs text-ink"
+                      />
+                    ) : s.phone ? (
+                      s.phone
+                    ) : (
+                      <span className="text-red-400/80">Missing</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 capitalize text-ink-light">
                     {editingId === s.id ? (
                       <div className="flex flex-col gap-2">

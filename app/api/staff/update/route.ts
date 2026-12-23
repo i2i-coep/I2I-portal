@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { staff_id, full_name, role, head_title, is_active } = body;
+    const { staff_id, full_name, role, head_title, phone, is_active } = body;
 
     if (!staff_id) {
       return NextResponse.json({ error: "Missing staff_id" }, { status: 400 });
@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
     if (full_name !== undefined) updates.full_name = full_name;
     if (role !== undefined) updates.role = role;
     if (head_title !== undefined) updates.head_title = head_title || null;
+    if (phone !== undefined) updates.phone = phone || null;
     if (is_active !== undefined) updates.is_active = is_active;
 
     if (Object.keys(updates).length > 0) {
