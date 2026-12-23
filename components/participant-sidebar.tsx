@@ -9,6 +9,7 @@ import { Menu, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { HelpWidget } from "./help-widget";
 import { ChangePasswordButton } from "./change-password-modal";
+import { NotificationSettingsButton } from "./notification-settings-button";
 import { NotificationBell } from "./notification-bell";
 
 // Same i2i Gates Tracker as before (components/participant/workspace-tab.tsx
@@ -213,6 +214,7 @@ function SidebarContent({
         <p className="px-3 text-sm font-medium text-ink">{name}</p>
         <p className="px-3 text-xs text-muted">Team Leader</p>
         <ChangePasswordButton className="mt-2 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-ink-light hover:bg-paper" />
+        <NotificationSettingsButton className="mt-1 w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-ink-light hover:bg-paper" />
         <button
           onClick={onLogout}
           className="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-red-400 hover:bg-red-500/10"
