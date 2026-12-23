@@ -65,7 +65,11 @@ export default async function ChiefAmbassadorTeamOverview({ params }: { params: 
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <ContactCard
+          label="Team Leader"
+          contact={{ full_name: team.leader_name, email: team.leader_email, phone: team.leader_phone }}
+        />
         <ContactCard label="Mentor" contact={team.mentor} />
         <ContactCard label="Ambassador" contact={team.ambassador} />
       </div>
