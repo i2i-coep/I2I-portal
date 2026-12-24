@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { formatWeekRange } from "@/lib/mentorship/week-dates";
 
 type PlanEntry = {
   id: string;
@@ -25,16 +26,26 @@ export function TimelinePlanView({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  // The team types their own "Date Range" text into the uploaded sheet, so
+  // it can easily go stale or just not match the real mentorship calendar.
+  // Wherever the Secretary has set a real start date in the Phase Engine, we
+  // show the actual computed week range instead of trusting that free text
+  // (same source as the Meets pages, so the two always agree).
+  const [mentorshipStartsAt, setMentorshipStartsAt] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     const supabase = createClient();
-    const { data } = await supabase
-      .from("timeline_plan_entries")
-      .select("id, week_number, date_range, focus_area, key_task, mentor_role, is_done")
-      .eq("team_id", teamId)
-      .order("week_number", { ascending: true });
+    const [{ data }, { data: phase3Settings }] = await Promise.all([
+      supabase
+        .from("timeline_plan_entries")
+        .select("id, week_number, date_range, focus_area, key_task, mentor_role, is_done")
+        .eq("team_id", teamId)
+        .order("week_number", { ascending: true }),
+      supabase.from("phase_settings").select("opens_at").eq("phase_number", 3).maybeSingle(),
+    ]);
     setEntries(data ?? []);
+    setMentorshipStartsAt(phase3Settings?.opens_at ?? null);
     setLoading(false);
   }, [teamId]);
 
@@ -147,7 +158,7 @@ export function TimelinePlanView({
               return (
                 <div key={week} className="rounded-xl border border-line bg-paper p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-marigold">
-                    Week {week} · {weekEntries[0]?.date_range}
+                    Week {week} · {mentorshipStartsAt ? formatWeekRange(mentorshipStartsAt, week) : weekEntries[0]?.date_range}
                   </p>
                   {weekEntries[0]?.focus_area && (
                     <p className="mt-0.5 text-sm font-medium text-ink">{weekEntries[0].focus_area}</p>
