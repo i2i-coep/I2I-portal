@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getChiefAmbassadorTeams } from "@/lib/chief-ambassador/teams";
 import { TeamScoringRecords } from "@/components/mentorship/team-scoring-records";
 import { TimelinePlanView } from "@/components/mentorship/timeline-plan-view";
+import { MeetingsPanel } from "@/components/mentorship/meetings-panel";
 
 function ContactCard({
   label,
@@ -72,6 +73,16 @@ export default async function ChiefAmbassadorTeamOverview({ params }: { params: 
         />
         <ContactCard label="Mentor" contact={team.mentor} />
         <ContactCard label="Ambassador" contact={team.ambassador} />
+      </div>
+
+      <div>
+        <h2 className="font-display text-lg font-bold text-ink">Meetings</h2>
+        <p className="mt-1 text-sm text-muted">
+          Suggest a time or schedule a meet yourself — as backup, in case the Ambassador isn&apos;t around to run it.
+        </p>
+        <div className="mt-4">
+          <MeetingsPanel teamId={team.id} role="chief_ambassador" />
+        </div>
       </div>
 
       <div>

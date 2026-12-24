@@ -16,6 +16,25 @@ type Proposal = {
   proposed_by: string;
 };
 
+async function sendCounterSuggestion(
+  teamId: string,
+  oldProposalId: string,
+  date: string,
+  time: string
+) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  await supabase.from("meeting_proposals").update({ status: "declined" }).eq("id", oldProposalId);
+  await supabase.from("meeting_proposals").insert({
+    team_id: teamId,
+    proposed_by: user?.id,
+    proposed_date: date,
+    proposed_time: time,
+  });
+}
+
 type Meeting = {
   id: string;
   meeting_type: string;
@@ -47,12 +66,15 @@ function formatWhen(date: string, time: string | null) {
     : d.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+const CAN_SCHEDULE_ROLES = ["ambassador", "chief_ambassador"] as const;
+const CAN_RESPOND_ROLES = ["mentor", "participant"] as const;
+
 export function MeetingsPanel({
   teamId,
   role,
 }: {
   teamId: string;
-  role: "ambassador" | "mentor" | "participant";
+  role: "ambassador" | "chief_ambassador" | "mentor" | "participant";
 }) {
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -66,6 +88,13 @@ export function MeetingsPanel({
   const [scoringAmbassadorMeeting, setScoringAmbassadorMeeting] = useState<Meeting | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mentorshipStartsAt, setMentorshipStartsAt] = useState<string | null>(null);
+  const [suggestingFor, setSuggestingFor] = useState<string | null>(null);
+  const [suggestDate, setSuggestDate] = useState("");
+  const [suggestTime, setSuggestTime] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
+
+  const canSchedule = CAN_SCHEDULE_ROLES.includes(role as (typeof CAN_SCHEDULE_ROLES)[number]);
+  const canRespond = CAN_RESPOND_ROLES.includes(role as (typeof CAN_RESPOND_ROLES)[number]);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -177,7 +206,7 @@ export function MeetingsPanel({
   }
 
   const pendingProposals = proposals.filter((p) => p.status === "pending");
-  const acceptedUnraised = proposals.filter((p) => p.status === "accepted");
+  const unraisedProposals = proposals.filter((p) => p.status === "pending" || p.status === "accepted");
   const currentWeek = getCurrentWeekNumber(mentorshipStartsAt);
 
   return (
@@ -190,12 +219,12 @@ export function MeetingsPanel({
       )}
       <div className="flex items-center justify-between">
         <h3 className="font-display text-base font-semibold text-ink">Meetings</h3>
-        {role === "ambassador" && (
+        {canSchedule && (
           <button
             onClick={() => setShowProposeForm((s) => !s)}
             className="text-xs font-medium text-marigold"
           >
-            {showProposeForm ? "Cancel" : "+ Propose a time"}
+            {showProposeForm ? "Cancel" : "+ Suggest a time"}
           </button>
         )}
       </div>
@@ -240,38 +269,83 @@ export function MeetingsPanel({
             <div className="mt-4 space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Proposed time — awaiting response</p>
               {pendingProposals.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between rounded-lg border border-marigold/30 bg-marigold/10 px-3 py-2.5"
-                >
-                  <span className="text-sm text-ink">{formatWhen(p.proposed_date, p.proposed_time)}</span>
-                  {role === "participant" ? (
-                    <div className="flex gap-2">
+                <div key={p.id} className="rounded-lg border border-marigold/30 bg-marigold/10 px-3 py-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-ink">{formatWhen(p.proposed_date, p.proposed_time)}</span>
+                    {canRespond ? (
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => respond(p.id, "accepted")}
+                          className="rounded-md bg-green-500/20 px-2.5 py-1 text-xs font-semibold text-green-400"
+                        >
+                          Accept
+                        </button>
+                        {role === "participant" && (
+                          <button
+                            onClick={() => respond(p.id, "declined")}
+                            className="rounded-md bg-red-500/20 px-2.5 py-1 text-xs font-semibold text-red-400"
+                          >
+                            Decline
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setSuggestingFor(suggestingFor === p.id ? null : p.id)}
+                          className="rounded-md border border-line px-2.5 py-1 text-xs font-medium text-ink-light"
+                        >
+                          Suggest different time
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted">Waiting on the team</span>
+                    )}
+                  </div>
+                  {suggestingFor === p.id && (
+                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                      <input
+                        type="date"
+                        value={suggestDate}
+                        onChange={(e) => setSuggestDate(e.target.value)}
+                        className="rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink"
+                      />
+                      <input
+                        type="time"
+                        value={suggestTime}
+                        onChange={(e) => setSuggestTime(e.target.value)}
+                        className="rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink"
+                      />
                       <button
-                        onClick={() => respond(p.id, "accepted")}
-                        className="rounded-md bg-green-500/20 px-2.5 py-1 text-xs font-semibold text-green-400"
+                        onClick={async () => {
+                          if (!suggestDate || !suggestTime) return;
+                          setSuggesting(true);
+                          await sendCounterSuggestion(teamId, p.id, suggestDate, suggestTime);
+                          setSuggesting(false);
+                          setSuggestingFor(null);
+                          setSuggestDate("");
+                          setSuggestTime("");
+                          await load();
+                        }}
+                        disabled={suggesting || !suggestDate || !suggestTime}
+                        className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
                       >
-                        Accept
+                        {suggesting ? "Sending..." : "Send"}
                       </button>
                       <button
-                        onClick={() => respond(p.id, "declined")}
-                        className="rounded-md bg-red-500/20 px-2.5 py-1 text-xs font-semibold text-red-400"
+                        onClick={() => setSuggestingFor(null)}
+                        className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-light"
                       >
-                        Decline
+                        Cancel
                       </button>
                     </div>
-                  ) : (
-                    <span className="text-xs text-muted">Waiting on the team</span>
                   )}
                 </div>
               ))}
             </div>
           )}
 
-          {role === "ambassador" && acceptedUnraised.length > 0 && (
+          {canSchedule && unraisedProposals.length > 0 && (
             <div className="mt-4 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Accepted — raise the meeting</p>
-              {acceptedUnraised.map((p) => (
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Schedule the meet</p>
+              {unraisedProposals.map((p) => (
                 <RaiseMeetingRow
                   key={p.id}
                   teamId={teamId}
@@ -284,7 +358,7 @@ export function MeetingsPanel({
             </div>
           )}
 
-          {role === "ambassador" && (
+          {canSchedule && (
             <RaiseMeetingRow teamId={teamId} proposal={null} raising={raisingProposalId === "__ad_hoc"} onRaising={(v) => setRaisingProposalId(v ? "__ad_hoc" : null)} onRaised={load} />
           )}
 
@@ -449,13 +523,13 @@ function RaiseMeetingRow({
     return (
       <div className="flex items-center justify-between rounded-lg border border-line bg-paper px-3 py-2.5">
         <span className="text-sm text-ink">
-          {proposal ? formatWhen(proposal.proposed_date, proposal.proposed_time) : "Raise a meeting without a prior proposal"}
+          {proposal ? formatWhen(proposal.proposed_date, proposal.proposed_time) : "Schedule a meet without a prior suggestion"}
         </span>
         <button
           onClick={() => onRaising(true)}
           className="rounded-md bg-marigold px-2.5 py-1 text-xs font-semibold text-ink"
         >
-          Raise Meeting
+          Schedule
         </button>
       </div>
     );

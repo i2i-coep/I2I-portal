@@ -117,7 +117,7 @@ function WeekCard({
   }
 
   function startRaising() {
-    if (proposal?.status === "accepted") {
+    if (proposal && proposal.status !== "declined") {
       setDate(proposal.proposed_date);
       setTime(proposal.proposed_time);
     }
@@ -154,65 +154,70 @@ function WeekCard({
         <div className="border-t border-line px-4 py-3">
           {theme?.blurb && <p className="mb-2 text-xs text-muted">{theme.blurb}</p>}
           {!meeting ? (
-            raising ? (
-              <div className="space-y-2">
+            <div className="space-y-2">
+              {proposal && proposal.status !== "declined" && !raising && !proposing && (
+                <div
+                  className={`flex items-center justify-between rounded-lg border px-3 py-2 text-sm ${
+                    proposal.status === "accepted" ? "border-marigold/30 bg-marigold/10" : "border-line bg-paper"
+                  }`}
+                >
+                  <span className="text-ink">
+                    {proposal.status === "accepted" ? "Accepted: " : "Proposed: "}
+                    {formatWhen(proposal.proposed_date, proposal.proposed_time)}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {proposal.status === "accepted" ? "Team accepted" : "Awaiting the team's response"}
+                  </span>
+                </div>
+              )}
+              {raising ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
+                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
+                  </div>
+                  <input
+                    value={meetLink}
+                    onChange={(e) => setMeetLink(e.target.value)}
+                    placeholder="Paste the Google Meet link (https://meet.google.com/...)"
+                    className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink"
+                  />
+                  {error && <p className="text-xs font-medium text-red-500">{error}</p>}
+                  <div className="flex gap-2">
+                    <button onClick={raise} disabled={saving || !date || !time || !meetLink} className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50">
+                      {saving ? "Scheduling..." : "Confirm & Schedule"}
+                    </button>
+                    <button onClick={() => setRaising(false)} className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-light">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : proposing ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <input type="date" value={proposeDate} onChange={(e) => setProposeDate(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
+                    <input type="time" value={proposeTime} onChange={(e) => setProposeTime(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={sendProposal} disabled={saving || !proposeDate || !proposeTime} className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50">
+                      {saving ? "Sending..." : "Send Suggestion"}
+                    </button>
+                    <button onClick={() => setProposing(false)} className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-light">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
                 <div className="flex flex-wrap gap-2">
-                  <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
-                  <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
-                </div>
-                <input
-                  value={meetLink}
-                  onChange={(e) => setMeetLink(e.target.value)}
-                  placeholder="Paste the Google Meet link (https://meet.google.com/...)"
-                  className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink"
-                />
-                {error && <p className="text-xs font-medium text-red-500">{error}</p>}
-                <div className="flex gap-2">
-                  <button onClick={raise} disabled={saving || !date || !time || !meetLink} className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50">
-                    {saving ? "Raising..." : "Confirm & Raise"}
+                  <button onClick={() => setProposing(true)} className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink-light hover:border-marigold hover:text-marigold">
+                    Suggest a Time
                   </button>
-                  <button onClick={() => setRaising(false)} className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-light">
-                    Cancel
+                  <button onClick={startRaising} className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink">
+                    Schedule the Meet
                   </button>
                 </div>
-              </div>
-            ) : proposal?.status === "pending" ? (
-              <div className="flex items-center justify-between rounded-lg border border-line bg-paper px-3 py-2 text-sm">
-                <span className="text-ink">Proposed: {formatWhen(proposal.proposed_date, proposal.proposed_time)}</span>
-                <span className="text-xs text-muted">Awaiting the team&apos;s response</span>
-              </div>
-            ) : proposal?.status === "accepted" ? (
-              <div className="flex items-center justify-between rounded-lg border border-marigold/30 bg-marigold/10 px-3 py-2 text-sm">
-                <span className="text-ink">Accepted: {formatWhen(proposal.proposed_date, proposal.proposed_time)}</span>
-                <button onClick={startRaising} className="rounded-md bg-marigold px-2.5 py-1 text-xs font-semibold text-ink">
-                  Raise This Meet
-                </button>
-              </div>
-            ) : proposing ? (
-              <div className="space-y-2">
-                <div className="flex flex-wrap gap-2">
-                  <input type="date" value={proposeDate} onChange={(e) => setProposeDate(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
-                  <input type="time" value={proposeTime} onChange={(e) => setProposeTime(e.target.value)} className="rounded-md border border-line bg-paper px-2 py-1.5 text-xs text-ink" />
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={sendProposal} disabled={saving || !proposeDate || !proposeTime} className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50">
-                    {saving ? "Sending..." : "Send Proposal"}
-                  </button>
-                  <button onClick={() => setProposing(false)} className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-light">
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => setProposing(true)} className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink-light hover:border-marigold hover:text-marigold">
-                  Propose a Time
-                </button>
-                <button onClick={startRaising} className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink">
-                  Raise This Meet
-                </button>
-              </div>
-            )
+              )}
+            </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {meeting.meet_link && (
