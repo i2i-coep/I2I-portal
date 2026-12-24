@@ -25,6 +25,15 @@ type Meeting = {
   score_criterion_5: number | null;
 };
 
+type Proposal = {
+  id: string;
+  proposed_date: string;
+  proposed_time: string;
+  status: "pending" | "accepted" | "declined";
+  proposed_by: string;
+  meeting_type: string | null;
+};
+
 function formatWhen(date: string, time: string | null) {
   const d = new Date(`${date}T${time ?? "00:00:00"}`);
   return time
@@ -32,17 +41,36 @@ function formatWhen(date: string, time: string | null) {
     : d.toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
-function WeekCard({ weekNumber, dateRange, isCurrentWeek, meeting, onConfirmed, onScored }: {
+function WeekCard({
+  teamId,
+  weekNumber,
+  meetingType,
+  dateRange,
+  isCurrentWeek,
+  meeting,
+  proposal,
+  onConfirmed,
+  onScored,
+  onChanged,
+}: {
+  teamId: string;
   weekNumber: number;
+  meetingType: string;
   dateRange: string | null;
   isCurrentWeek: boolean;
   meeting: Meeting | undefined;
+  proposal: Proposal | undefined;
   onConfirmed: () => void;
   onScored: () => void;
+  onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [scoring, setScoring] = useState(false);
-  const meetingType = MEETING_TYPES[weekNumber - 1];
+  const [accepting, setAccepting] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestDate, setSuggestDate] = useState("");
+  const [suggestTime, setSuggestTime] = useState("");
+  const [saving, setSaving] = useState(false);
   const theme = WEEK_THEMES[meetingType];
 
   async function confirm() {
@@ -53,6 +81,42 @@ function WeekCard({ weekNumber, dateRange, isCurrentWeek, meeting, onConfirmed, 
       .update({ mentor_confirmed: true, mentor_confirmed_at: new Date().toISOString() })
       .eq("id", meeting.id);
     onConfirmed();
+  }
+
+  async function accept() {
+    if (!proposal) return;
+    setAccepting(true);
+    const supabase = createClient();
+    await supabase
+      .from("meeting_proposals")
+      .update({ status: "accepted", responded_at: new Date().toISOString() })
+      .eq("id", proposal.id);
+    setAccepting(false);
+    onChanged();
+  }
+
+  async function sendSuggestion() {
+    if (!suggestDate || !suggestTime) return;
+    setSaving(true);
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (proposal) {
+      await supabase.from("meeting_proposals").update({ status: "declined" }).eq("id", proposal.id);
+    }
+    await supabase.from("meeting_proposals").insert({
+      team_id: teamId,
+      proposed_by: user?.id,
+      proposed_date: suggestDate,
+      proposed_time: suggestTime,
+      meeting_type: meetingType,
+    });
+    setSaving(false);
+    setSuggesting(false);
+    setSuggestDate("");
+    setSuggestTime("");
+    onChanged();
   }
 
   return (
@@ -91,7 +155,59 @@ function WeekCard({ weekNumber, dateRange, isCurrentWeek, meeting, onConfirmed, 
         <div className="border-t border-line px-4 py-3">
           {theme?.blurb && <p className="mb-2 text-xs text-muted">{theme.blurb}</p>}
           {!meeting ? (
-            <p className="text-sm text-muted">Waiting for the Ambassador to raise this meet.</p>
+            <div className="space-y-2">
+              {proposal && proposal.status !== "declined" ? (
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${
+                    proposal.status === "accepted" ? "border-marigold/30 bg-marigold/10" : "border-line bg-paper"
+                  }`}
+                >
+                  <span className="text-ink">
+                    {proposal.status === "accepted" ? "Accepted: " : "Proposed: "}
+                    {formatWhen(proposal.proposed_date, proposal.proposed_time)}
+                  </span>
+                  {proposal.status === "pending" && !suggesting && (
+                    <button
+                      onClick={accept}
+                      disabled={accepting}
+                      className="rounded-md bg-green-500/20 px-2.5 py-1 text-xs font-semibold text-green-400 disabled:opacity-50"
+                    >
+                      {accepting ? "Accepting..." : "Accept"}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-muted">No meet proposed yet — waiting for the Ambassador to raise or suggest one.</p>
+              )}
+
+              {suggesting ? (
+                <div className="space-y-2 rounded-lg border border-line bg-paper p-3">
+                  <div className="flex flex-wrap gap-2">
+                    <input type="date" value={suggestDate} onChange={(e) => setSuggestDate(e.target.value)} className="rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink" />
+                    <input type="time" value={suggestTime} onChange={(e) => setSuggestTime(e.target.value)} className="rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink" />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={sendSuggestion}
+                      disabled={saving || !suggestDate || !suggestTime}
+                      className="rounded-md bg-marigold px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
+                    >
+                      {saving ? "Sending..." : "Send"}
+                    </button>
+                    <button onClick={() => setSuggesting(false)} className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-light">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setSuggesting(true)}
+                  className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink-light hover:border-marigold hover:text-marigold"
+                >
+                  Suggest a different time
+                </button>
+              )}
+            </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {meeting.meet_link && (
@@ -164,23 +280,33 @@ export function MentorMeetsByWeek({
   const initialTeamId = useInitialTeamId(teams);
   const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!selectedTeamId) {
       setMeetings([]);
+      setProposals([]);
       setLoading(false);
       return;
     }
     setLoading(true);
     const supabase = createClient();
-    const { data } = await supabase
-      .from("meetings")
-      .select(
-        "id, meeting_type, meeting_date, meeting_time, meet_link, mentor_confirmed, mentor_score, status, score_criterion_1, score_criterion_2, score_criterion_3, score_criterion_4, score_criterion_5"
-      )
-      .eq("team_id", selectedTeamId);
-    setMeetings(data ?? []);
+    const [{ data: m }, { data: p }] = await Promise.all([
+      supabase
+        .from("meetings")
+        .select(
+          "id, meeting_type, meeting_date, meeting_time, meet_link, mentor_confirmed, mentor_score, status, score_criterion_1, score_criterion_2, score_criterion_3, score_criterion_4, score_criterion_5"
+        )
+        .eq("team_id", selectedTeamId),
+      supabase
+        .from("meeting_proposals")
+        .select("id, proposed_date, proposed_time, status, proposed_by, meeting_type")
+        .eq("team_id", selectedTeamId)
+        .order("created_at", { ascending: false }),
+    ]);
+    setMeetings(m ?? []);
+    setProposals(p ?? []);
     setLoading(false);
   }, [selectedTeamId]);
 
@@ -226,22 +352,28 @@ export function MentorMeetsByWeek({
       {loading ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : (
-        <div className="space-y-2">
-          {MEETING_TYPES.map((type, i) => {
-            const weekNumber = i + 1;
-            return (
-              <WeekCard
-                key={type}
-                weekNumber={weekNumber}
-                dateRange={mentorshipStartsAt ? formatWeekRange(mentorshipStartsAt, weekNumber) : null}
-                isCurrentWeek={currentWeek === weekNumber}
-                meeting={meetings.find((m) => m.meeting_type === type)}
-                onConfirmed={load}
-                onScored={load}
-              />
-            );
-          })}
-        </div>
+        selectedTeamId && (
+          <div className="space-y-2">
+            {MEETING_TYPES.map((type, i) => {
+              const weekNumber = i + 1;
+              return (
+                <WeekCard
+                  key={type}
+                  teamId={selectedTeamId}
+                  weekNumber={weekNumber}
+                  meetingType={type}
+                  dateRange={mentorshipStartsAt ? formatWeekRange(mentorshipStartsAt, weekNumber) : null}
+                  isCurrentWeek={currentWeek === weekNumber}
+                  meeting={meetings.find((m) => m.meeting_type === type)}
+                  proposal={proposals.find((p) => p.meeting_type === type)}
+                  onConfirmed={load}
+                  onScored={load}
+                  onChanged={load}
+                />
+              );
+            })}
+          </div>
+        )
       )}
     </div>
   );
