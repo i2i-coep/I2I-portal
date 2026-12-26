@@ -24,8 +24,8 @@ export type ChiefAmbassadorTeam = {
   proposed_solution: string;
   team_size: number;
   amount_approved: number | null;
-  mentor: { full_name: string; email: string; phone: string } | null;
-  ambassador: { full_name: string; email: string; phone: string } | null;
+  mentor: { full_name: string; email: string; phone: string; company_email: string | null } | null;
+  ambassador: { full_name: string; email: string; phone: string; company_email: string | null } | null;
 };
 
 const TEAM_COLUMNS =
@@ -57,7 +57,7 @@ export async function getChiefAmbassadorTeams(supabase: SupabaseClient): Promise
         supabase.from("phase2_applications").select("team_id, amount_approved").in("team_id", teamIds),
         supabase
           .from("project_assignments")
-          .select("team_id, assignment_role, staff_profiles(full_name, email, phone)")
+          .select("team_id, assignment_role, staff_profiles(full_name, email, phone, company_email)")
           .in("team_id", teamIds)
           .in("assignment_role", ["mentor", "ambassador"]),
       ])
@@ -66,8 +66,12 @@ export async function getChiefAmbassadorTeams(supabase: SupabaseClient): Promise
   return (teams ?? []).map((t) => {
     const toContact = (role: string) => {
       const row = (loopAssignments ?? []).find((a) => a.team_id === t.id && a.assignment_role === role);
-      const staff = row?.staff_profiles as unknown as { full_name: string; email: string; phone: string } | null;
-      return staff ? { full_name: staff.full_name, email: staff.email, phone: staff.phone } : null;
+      const staff = row?.staff_profiles as unknown as
+        | { full_name: string; email: string; phone: string; company_email: string | null }
+        | null;
+      return staff
+        ? { full_name: staff.full_name, email: staff.email, phone: staff.phone, company_email: staff.company_email }
+        : null;
     };
     return {
       ...t,

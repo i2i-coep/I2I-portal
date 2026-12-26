@@ -19,7 +19,7 @@ export default async function AmbassadorMyTeamsPage() {
 
   const staffIds = [...(mentorAssignments ?? []), ...(chiefAmbassadorAssignments ?? [])].map((a) => a.staff_id);
   const { data: staff } = staffIds.length
-    ? await supabase.from("staff_profiles").select("id, full_name, email, phone").in("id", staffIds)
+    ? await supabase.from("staff_profiles").select("id, full_name, email, phone, company_email").in("id", staffIds)
     : { data: [] };
 
   const teamsWithMentor: TeamWithMentor[] = teams.map((t) => {
