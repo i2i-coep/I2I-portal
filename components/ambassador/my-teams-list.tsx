@@ -90,6 +90,7 @@ function TeamDetailsModal({ team, onClose }: { team: TeamWithMentor; onClose: ()
 
 export function AmbassadorMyTeamsList({ teams }: { teams: TeamWithMentor[] }) {
   const [selected, setSelected] = useState<TeamWithMentor | null>(null);
+  const [query, setQuery] = useState("");
 
   if (teams.length === 0) {
     return (
@@ -99,10 +100,34 @@ export function AmbassadorMyTeamsList({ teams }: { teams: TeamWithMentor[] }) {
     );
   }
 
+  const needle = query.trim().toLowerCase();
+  const filteredTeams = teams.filter((t) => {
+    if (!needle) return true;
+    const haystack = [t.project_code, t.team_name, t.leader_name, t.mentor?.full_name, t.chiefAmbassador?.full_name]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(needle);
+  });
+
   return (
     <>
+      {teams.length > 4 && (
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by project code, team name, mentor, or chief ambassador…"
+          className="mt-6 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-muted"
+        />
+      )}
+
+      {filteredTeams.length === 0 ? (
+        <p className="mt-4 rounded-xl border border-dashed border-line bg-surface px-5 py-8 text-center text-sm text-muted">
+          No teams match &quot;{query}&quot;.
+        </p>
+      ) : (
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        {teams.map((t) => (
+        {filteredTeams.map((t) => (
           <button
             key={t.id}
             onClick={() => setSelected(t)}
@@ -120,6 +145,7 @@ export function AmbassadorMyTeamsList({ teams }: { teams: TeamWithMentor[] }) {
           </button>
         ))}
       </div>
+      )}
 
       {selected && <TeamDetailsModal team={selected} onClose={() => setSelected(null)} />}
     </>

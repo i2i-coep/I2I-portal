@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getChiefAmbassadorTeams } from "@/lib/chief-ambassador/teams";
+import { ChiefAmbassadorTeamsGrid } from "@/components/chief-ambassador/teams-grid-search";
 
 function StatTile({ label, value, accent }: { label: string; value: string | number; accent?: boolean }) {
   return (
@@ -93,21 +94,8 @@ export default async function ChiefAmbassadorDashboard() {
         {teams.length === 0 ? (
           <p className="mt-3 text-sm text-muted">No teams assigned to you yet.</p>
         ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {teams.map((t) => (
-              <Link
-                key={t.id}
-                href={`/portal/ambassador/oversight/teams/${t.id}`}
-                className="rounded-xl border border-line bg-paper p-3 transition hover:border-marigold/40"
-              >
-                <p className="text-xs font-medium text-muted">{t.project_code ?? "PENDING"}</p>
-                <p className="text-sm font-semibold text-ink">{t.team_name}</p>
-                <p className="text-xs text-muted">{t.college_name}</p>
-                <p className="mt-1.5 text-[11px] text-ink-light">
-                  Mentor: {t.mentor?.full_name ?? "Not assigned"} · Ambassador: {t.ambassador?.full_name ?? "Not assigned"}
-                </p>
-              </Link>
-            ))}
+          <div className="mt-3">
+            <ChiefAmbassadorTeamsGrid teams={teams} />
           </div>
         )}
       </div>
