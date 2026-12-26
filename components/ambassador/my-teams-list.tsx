@@ -7,6 +7,7 @@ import type { AmbassadorTeam } from "@/lib/ambassador/teams";
 export type TeamWithMentor = AmbassadorTeam & {
   sector_name: string;
   mentor: { id: string; full_name: string; email: string; phone: string | null } | null;
+  chiefAmbassador: { id: string; full_name: string; email: string; phone: string | null } | null;
 };
 
 function Row({ label, value }: { label: string; value: string | number | null | undefined }) {
@@ -81,6 +82,21 @@ function TeamDetailsModal({ team, onClose }: { team: TeamWithMentor; onClose: ()
             </table>
           ) : (
             <p className="text-sm text-muted">No mentor assigned yet.</p>
+          )}
+        </div>
+
+        <div className="mt-6">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-marigold">Assigned Chief Ambassador</p>
+          {team.chiefAmbassador ? (
+            <table className="w-full border-collapse">
+              <tbody>
+                <Row label="Name" value={team.chiefAmbassador.full_name} />
+                <Row label="Email" value={team.chiefAmbassador.email} />
+                <Row label="Phone" value={team.chiefAmbassador.phone} />
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-muted">No chief ambassador assigned yet.</p>
           )}
         </div>
       </motion.div>

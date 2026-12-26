@@ -7,23 +7,28 @@ export default async function AmbassadorMyTeamsPage() {
   const teams = await getAmbassadorTeams(supabase);
   const teamIds = teams.map((t) => t.id);
 
-  const [{ data: sectors }, { data: mentorAssignments }] = await Promise.all([
+  const [{ data: sectors }, { data: mentorAssignments }, { data: chiefAmbassadorAssignments }] = await Promise.all([
     supabase.from("sectors").select("id, display_name"),
     teamIds.length
       ? supabase.from("project_assignments").select("team_id, staff_id").in("team_id", teamIds).eq("assignment_role", "mentor")
       : Promise.resolve({ data: [] as { team_id: string; staff_id: string }[] }),
+    teamIds.length
+      ? supabase.from("project_assignments").select("team_id, staff_id").in("team_id", teamIds).eq("assignment_role", "chief_ambassador")
+      : Promise.resolve({ data: [] as { team_id: string; staff_id: string }[] }),
   ]);
 
-  const mentorIds = (mentorAssignments ?? []).map((a) => a.staff_id);
-  const { data: mentors } = mentorIds.length
-    ? await supabase.from("staff_profiles").select("id, full_name, email, phone").in("id", mentorIds)
+  const staffIds = [...(mentorAssignments ?? []), ...(chiefAmbassadorAssignments ?? [])].map((a) => a.staff_id);
+  const { data: staff } = staffIds.length
+    ? await supabase.from("staff_profiles").select("id, full_name, email, phone").in("id", staffIds)
     : { data: [] };
 
   const teamsWithMentor: TeamWithMentor[] = teams.map((t) => {
-    const assignment = (mentorAssignments ?? []).find((a) => a.team_id === t.id);
-    const mentor = assignment ? (mentors ?? []).find((m) => m.id === assignment.staff_id) : undefined;
+    const mentorAssignment = (mentorAssignments ?? []).find((a) => a.team_id === t.id);
+    const mentor = mentorAssignment ? (staff ?? []).find((m) => m.id === mentorAssignment.staff_id) : undefined;
+    const caAssignment = (chiefAmbassadorAssignments ?? []).find((a) => a.team_id === t.id);
+    const chiefAmbassador = caAssignment ? (staff ?? []).find((m) => m.id === caAssignment.staff_id) : undefined;
     const sectorName = (sectors ?? []).find((s) => s.id === t.sector_id)?.display_name ?? "—";
-    return { ...t, sector_name: sectorName, mentor: mentor ?? null };
+    return { ...t, sector_name: sectorName, mentor: mentor ?? null, chiefAmbassador: chiefAmbassador ?? null };
   });
 
   return (
