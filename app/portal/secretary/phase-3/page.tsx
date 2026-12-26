@@ -7,7 +7,7 @@ import { AmbassadorCapImportPanel } from "@/components/secretary/ambassador-cap-
 import { SendMentorCredentialsPanel } from "@/components/secretary/send-mentor-credentials-panel";
 import { AutoMatchPanel } from "@/components/secretary/auto-match-panel";
 import { TimelineLockPanel } from "@/components/secretary/timeline-lock-panel";
-import { TeamScoringRecords } from "@/components/mentorship/team-scoring-records";
+import { ScoringRecordsSearch } from "@/components/secretary/scoring-records-search";
 
 export default async function Phase3Page() {
   const supabase = await createClient();
@@ -145,22 +145,18 @@ export default async function Phase3Page() {
             No teams in Phase 3 yet.
           </p>
         ) : (
-          <div className="mt-4 space-y-6">
-            {(phase3Teams ?? []).map((team) => {
-              const teamMeetings = meetings.filter((m) => m.team_id === team.id);
+          <ScoringRecordsSearch
+            entries={(phase3Teams ?? []).map((team) => {
               const assignment = assignmentByTeam.get(team.id);
-              return (
-                <TeamScoringRecords
-                  key={team.id}
-                  team={team}
-                  teamMeetings={teamMeetings}
-                  mentorName={assignment?.mentor?.full_name ?? null}
-                  ambassadorName={assignment?.ambassador?.full_name ?? null}
-                  chiefAmbassadorName={assignment?.chief_ambassador?.full_name ?? null}
-                />
-              );
+              return {
+                team,
+                teamMeetings: meetings.filter((m) => m.team_id === team.id),
+                mentorName: assignment?.mentor?.full_name ?? null,
+                ambassadorName: assignment?.ambassador?.full_name ?? null,
+                chiefAmbassadorName: assignment?.chief_ambassador?.full_name ?? null,
+              };
             })}
-          </div>
+          />
         )}
       </div>
     </div>

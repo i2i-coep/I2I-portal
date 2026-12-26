@@ -33,6 +33,7 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
   const [newStaffId, setNewStaffId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     const supabase = createClient();
@@ -154,6 +155,16 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
     );
   }
 
+  const needle = query.trim().toLowerCase();
+  const filteredTeams = teams.filter((t) => {
+    if (!needle) return true;
+    const haystack = [t.project_code, t.team_name, t.mentor?.full_name, t.ambassador?.full_name, t.chief_ambassador?.full_name]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(needle);
+  });
+
   return (
     <div className="rounded-2xl border border-line bg-surface p-6">
       <h3 className="font-display text-base font-semibold text-ink">Reassign or Remove</h3>
@@ -163,14 +174,26 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
         applies to whoever you reassign it to.
       </p>
 
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search by project code, team name, mentor, ambassador, or chief ambassador…"
+        className="mt-3 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-muted"
+      />
+
       {error && (
         <p className="mt-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-400">
           {error}
         </p>
       )}
 
+      {filteredTeams.length === 0 ? (
+        <p className="mt-4 rounded-xl border border-dashed border-line bg-paper px-5 py-6 text-center text-sm text-muted">
+          No teams match &quot;{query}&quot;.
+        </p>
+      ) : (
       <div className="mt-4 space-y-2">
-        {teams.map((t) => (
+        {filteredTeams.map((t) => (
           <div key={t.id} className="rounded-xl border border-line bg-paper p-3">
             <p className="text-sm font-semibold text-ink">
               {t.project_code ?? "PENDING"} — {t.team_name}
@@ -239,6 +262,7 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }
