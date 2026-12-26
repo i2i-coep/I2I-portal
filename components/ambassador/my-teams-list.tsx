@@ -6,7 +6,7 @@ import type { AmbassadorTeam } from "@/lib/ambassador/teams";
 
 export type TeamWithMentor = AmbassadorTeam & {
   sector_name: string;
-  mentor: { id: string; full_name: string; email: string; phone: string | null } | null;
+  mentor: { id: string; full_name: string; email: string; phone: string | null; company_email?: string | null } | null;
   chiefAmbassador: { id: string; full_name: string; email: string; phone: string | null } | null;
 };
 
@@ -77,6 +77,7 @@ function TeamDetailsModal({ team, onClose }: { team: TeamWithMentor; onClose: ()
               <tbody>
                 <Row label="Name" value={team.mentor.full_name} />
                 <Row label="Email" value={team.mentor.email} />
+                {team.mentor.company_email && <Row label="Company Email" value={team.mentor.company_email} />}
                 <Row label="Phone" value={team.mentor.phone} />
               </tbody>
             </table>

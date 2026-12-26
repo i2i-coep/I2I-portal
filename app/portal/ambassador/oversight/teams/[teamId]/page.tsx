@@ -9,7 +9,7 @@ function ContactCard({
   contact,
 }: {
   label: string;
-  contact: { full_name: string; email: string; phone: string } | null;
+  contact: { full_name: string; email: string; phone: string; company_email?: string | null } | null;
 }) {
   return (
     <div className="rounded-xl border border-line bg-paper p-4">
@@ -18,6 +18,7 @@ function ContactCard({
         <>
           <p className="mt-1 text-sm font-semibold text-ink">{contact.full_name}</p>
           <p className="text-xs text-ink-light">{contact.email}</p>
+          {contact.company_email && <p className="text-xs text-ink-light">{contact.company_email}</p>}
           <p className="text-xs text-ink-light">{contact.phone}</p>
         </>
       ) : (
