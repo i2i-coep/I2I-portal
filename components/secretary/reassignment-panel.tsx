@@ -80,6 +80,12 @@ export function ReassignmentPanel({ assignedTeams }: { assignedTeams: AssignedTe
     const team = teams.find((t) => t.id === editing.teamId);
     const oldStaffId = team?.[editing.role]?.staff_id;
 
+    if (oldStaffId === newStaffId) {
+      setEditing(null);
+      setSaving(false);
+      return;
+    }
+
     // The capacity-cap and role-sanity trigger on project_assignments only
     // fires on INSERT — and the (team_id, assignment_role) unique
     // constraint means the new row can't coexist with the old one — so the

@@ -121,6 +121,22 @@ export async function POST(request: Request) {
         continue;
       }
 
+      // No-op guard: re-uploading the same completed mapping sheet (people
+      // do this routinely, just to be sure it's in sync) would otherwise
+      // delete+reinsert every row every time, which re-fires the
+      // "you've been assigned" email to every mentor, every time, even
+      // though nothing changed. Skip entirely when already assigned as-is.
+      const { data: existing } = await admin
+        .from("project_assignments")
+        .select("staff_id")
+        .eq("team_id", teamId)
+        .eq("assignment_role", "mentor")
+        .maybeSingle();
+      if (existing?.staff_id === mentor.id) {
+        assigned++;
+        continue;
+      }
+
       // Reassignment-safe: the capacity/role-sanity trigger on
       // project_assignments only fires on INSERT, and (team_id,
       // assignment_role) is unique, so an existing mentor row has to be
