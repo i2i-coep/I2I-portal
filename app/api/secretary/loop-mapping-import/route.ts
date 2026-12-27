@@ -228,6 +228,22 @@ export async function POST(request: Request) {
       const ensured = await ensureStaff(admin, staffByEmail, email, firstName, lastName, role, roleLabel, accountsCreated);
       if ("error" in ensured) return { status: "error", detail: ensured.error };
 
+      // No-op guard: re-uploading the same completed mapping sheet (people
+      // do this routinely, just to be sure it's in sync) would otherwise
+      // delete+reinsert every row every time, which re-fires the
+      // "you've been assigned" email to everyone, every time, even though
+      // nothing changed. Skip the delete+insert entirely when this team's
+      // role is already assigned to this exact person.
+      const { data: existing } = await admin
+        .from("project_assignments")
+        .select("staff_id")
+        .eq("team_id", teamId)
+        .eq("assignment_role", role)
+        .maybeSingle();
+      if (existing?.staff_id === ensured.id) {
+        return { status: "skipped", detail: `${ensured.fullName} — already assigned, no change.` };
+      }
+
       // Reassignment-safe: the capacity/role-sanity trigger on
       // project_assignments only fires on INSERT, and (team_id,
       // assignment_role) is unique, so an existing row has to be removed
