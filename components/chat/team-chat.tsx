@@ -130,16 +130,28 @@ export function TeamChat({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  // Mark the latest message as read by me (insert, ignore if already read).
+  // Mark every unread message (not sent by me) as read by me -- not just
+  // the latest one. Marking only the last message let the rest of a
+  // backlog stay counted as unread forever on the Chief Ambassador/Mentor/
+  // Ambassador dashboards, even after the whole thread had been opened and
+  // scrolled through. upsert+ignoreDuplicates tolerates this effect firing
+  // more than once for the same message (e.g. messages/reads updating in
+  // separate renders) without erroring on the unique constraint.
   useEffect(() => {
-    const last = messages[messages.length - 1];
-    if (!last || last.deleted_at) return;
-    const alreadyRead = reads.some((r) => r.message_id === last.id && r.reader_auth_id === currentUserId);
-    if (alreadyRead) return;
+    const toMark = messages.filter(
+      (m) =>
+        !m.deleted_at &&
+        m.sender_auth_id !== currentUserId &&
+        !reads.some((r) => r.message_id === m.id && r.reader_auth_id === currentUserId)
+    );
+    if (toMark.length === 0) return;
     const supabase = createClient();
     supabase
       .from("message_reads")
-      .insert({ message_id: last.id, reader_auth_id: currentUserId, reader_name: currentUserName })
+      .upsert(
+        toMark.map((m) => ({ message_id: m.id, reader_auth_id: currentUserId, reader_name: currentUserName })),
+        { onConflict: "message_id,reader_auth_id", ignoreDuplicates: true }
+      )
       .then(() => {});
   }, [messages, reads, currentUserId, currentUserName]);
 
