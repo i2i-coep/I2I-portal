@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dispatchNotification } from "@/lib/notifications";
 
-const BATCH_SIZE = 25;
+// Resend's free tier caps out at 100 emails/day. Leave headroom under that
+// for same-day manual sends (e.g. Secretary -> "Send All Mentor
+// Credentials") that go straight through dispatchNotification and don't
+// count against this batch. If you move to a paid Resend plan with a
+// higher daily cap, raise this to match.
+const BATCH_SIZE = 85;
 const MAX_ATTEMPTS = 3;
 
 export async function POST(req: NextRequest) {
