@@ -12,17 +12,24 @@ export default function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
     // Same fix as set-password: the recovery link's session tokens arrive
     // in the URL hash fragment, which @supabase/ssr's browser client
     // doesn't auto-consume — without this, updateUser() fails with
-    // "Auth session missing!"
+    // "Auth session missing!". Awaited (and the submit button disabled
+    // until it resolves) so a fast submit can never race ahead of the
+    // session actually being set.
     const params = new URLSearchParams(window.location.hash.slice(1));
     const access_token = params.get("access_token");
     const refresh_token = params.get("refresh_token");
     if (access_token && refresh_token) {
-      createClient().auth.setSession({ access_token, refresh_token });
+      createClient()
+        .auth.setSession({ access_token, refresh_token })
+        .then(() => setSessionReady(true));
+    } else {
+      setSessionReady(true);
     }
   }, []);
 
@@ -69,10 +76,10 @@ export default function ResetPasswordPage() {
         )}
         <button
           onClick={submit}
-          disabled={loading}
+          disabled={loading || !sessionReady}
           className="w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-paper transition hover:bg-ink-light disabled:opacity-60"
         >
-          {loading ? "Saving..." : "Update password"}
+          {!sessionReady ? "Verifying link..." : loading ? "Saving..." : "Update password"}
         </button>
       </div>
     </AuthCard>
