@@ -21,13 +21,23 @@ export default function SetPasswordPage() {
     // so without this, updateUser() below fails with "Auth session missing!"
     // Awaited (and the submit button disabled until it resolves) so a fast
     // submit can never race ahead of the session actually being set.
+    // Invite tokens are single-use and expire — if setSession itself fails
+    // (link already used, e.g. by an email client's own link-safety
+    // pre-fetch, or just expired), surface that now rather than letting
+    // updateUser() fail mysteriously later with the password looking like
+    // it saved when it didn't.
     const params = new URLSearchParams(window.location.hash.slice(1));
     const access_token = params.get("access_token");
     const refresh_token = params.get("refresh_token");
     if (access_token && refresh_token) {
       createClient()
         .auth.setSession({ access_token, refresh_token })
-        .then(() => setSessionReady(true));
+        .then(({ error: sessionErr }) => {
+          if (sessionErr) {
+            setError("This invite link is invalid, expired, or already used. Ask the Secretary to resend it.");
+          }
+          setSessionReady(true);
+        });
     } else {
       setSessionReady(true);
     }
