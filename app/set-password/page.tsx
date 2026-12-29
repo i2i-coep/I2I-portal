@@ -12,17 +12,24 @@ export default function SetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
 
   useEffect(() => {
     // The invite link puts the session tokens in the URL hash fragment
     // (#access_token=...&refresh_token=...) rather than a query string —
     // @supabase/ssr's browser client doesn't auto-consume that on its own,
     // so without this, updateUser() below fails with "Auth session missing!"
+    // Awaited (and the submit button disabled until it resolves) so a fast
+    // submit can never race ahead of the session actually being set.
     const params = new URLSearchParams(window.location.hash.slice(1));
     const access_token = params.get("access_token");
     const refresh_token = params.get("refresh_token");
     if (access_token && refresh_token) {
-      createClient().auth.setSession({ access_token, refresh_token });
+      createClient()
+        .auth.setSession({ access_token, refresh_token })
+        .then(() => setSessionReady(true));
+    } else {
+      setSessionReady(true);
     }
   }, []);
 
@@ -73,10 +80,10 @@ export default function SetPasswordPage() {
         )}
         <button
           onClick={submit}
-          disabled={loading}
+          disabled={loading || !sessionReady}
           className="w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-paper transition hover:bg-ink-light disabled:opacity-60"
         >
-          {loading ? "Saving..." : "Save password and continue"}
+          {!sessionReady ? "Verifying link..." : loading ? "Saving..." : "Save password and continue"}
         </button>
       </div>
     </AuthCard>
