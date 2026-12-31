@@ -81,11 +81,27 @@ export async function GET() {
       } else {
         // Nothing was ever queued — recompute AND force-set the real auth
         // password so this export is guaranteed to match, rather than
-        // exporting an unverifiable guess.
+        // exporting an unverifiable guess. Also record it in the queue (as
+        // the send routes already do) so a later re-run of this same
+        // export reuses this exact value instead of recomputing from
+        // full_name again -- if full_name is ever edited afterward (e.g. a
+        // spelling fix), re-deriving the password would silently reset the
+        // account to a DIFFERENT value than what was already handed out,
+        // breaking a login that used to work.
         password = makeStaffPassword(mentor.full_name, mentor.email);
         const { error: pwErr } = await admin.auth.admin.updateUserById(mentor.id, { password });
         if (pwErr) {
           console.error(`Mentor credentials export: couldn't reset password for ${mentor.email}:`, pwErr);
+        } else {
+          await admin.from("notification_queue").insert({
+            type: "staff_account_created",
+            channel: "email",
+            staff_id: mentor.id,
+            recipient_email: mentor.email,
+            payload: { full_name: mentor.full_name, role_label: "Mentor", login_email: mentor.email, login_password: password },
+            status: "sent",
+            sent_at: new Date().toISOString(),
+          });
         }
       }
 
